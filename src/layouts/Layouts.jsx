@@ -4,13 +4,15 @@ import { Bot, CalendarDays, FlaskConical, Globe, Home, KeyRound, LayoutDashboard
 import { Button, Navbar, Sidebar } from '../ui'
 import { useAuth } from '../core/auth'
 import { MODULES } from '../core/modules'
-import { ROLE_LABEL } from '../core/roles'
+import { ROLE_LABEL, homePath } from '../core/roles'
 
-function UserArea() {
+// `workspace`: on public pages a signed-in person gets one button back to their own area.
+function UserArea({ workspace }) {
   const { user, logout } = useAuth()
   return user ? (
     <span className="row" style={{ gap: 8, marginLeft: 8 }}>
       <span className="muted" style={{ fontSize: 13 }}>{user.name} · {ROLE_LABEL[user.role] || user.role}{user.role !== 'admin' && user.college ? ` · ${user.college.code}` : ''}</span>
+      {workspace && <Button as={Link} to={homePath(user)} size="sm"><LayoutDashboard size={14} /> My workspace</Button>}
       <Button variant="ghost" size="sm" onClick={logout}><LogOut size={14} /> Sign out</Button>
     </span>
   ) : (
@@ -18,7 +20,7 @@ function UserArea() {
   )
 }
 
-const publicLinks = [{ to: '/', label: 'Home' }, { to: '/explore', label: 'Explore Labs' }, { to: '/events', label: 'Events' }, { to: '/#modules', label: 'Modules', plain: true }, { to: '/search', label: 'Search' }, { to: '/assistant', label: 'AI Assistant' }, { to: '/portal', label: 'Portal' }]
+const publicLinks = [{ to: '/', label: 'Home' }, { to: '/explore', label: 'Explore Labs' }, { to: '/events', label: 'Events' }, { to: '/#modules', label: 'Modules', plain: true }, { to: '/search', label: 'Search' }, { to: '/assistant', label: 'AI Assistant' }]
 
 function Footer() {
   return (
@@ -32,7 +34,7 @@ function Footer() {
 }
 
 export function PublicLayout() {
-  return (<><Navbar links={publicLinks} right={<UserArea />} /><Outlet /><Footer /></>)
+  return (<><Navbar links={publicLinks} right={<UserArea workspace />} /><Outlet /><Footer /></>)
 }
 
 export function PortalLayout() {

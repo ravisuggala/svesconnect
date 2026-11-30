@@ -500,18 +500,19 @@ async function publicCollege(code) {
 publicRouter.get("/colleges/:code/equipment", async (req, res) => {
   const college = await publicCollege(req.params.code);
   if (!college) return res.status(404).json({ error: "We could not find that college." });
-  const q = nameKey(req.query.q);
-  let list = await summary.groups(college.id);
-  const types = [...new Set(list.map((g) => g.type))].sort();
-  if (req.query.type) list = list.filter((g) => g.type === req.query.type);
-  if (q) list = list.filter((g) => nameKey(`${g.name} ${g.purpose} ${g.type} ${g.brands.map((b) => b.name).join(" ")}`).includes(q));
+  const all = await summary.groups(college.id);
+  const types = [...new Set(all.map((g) => g.category))].sort();
+  let list = all;
+  if (req.query.type) list = list.filter((g) => g.category === req.query.type);
+  if (nameKey(req.query.q)) list = list.filter((g) => summary.matches(g, req.query.q));
   res.json({ college, types, totals: { equipment: list.length, units: list.reduce((t, g) => t + g.units, 0) },
-    items: list.map((g) => ({ slug: g.slug, name: g.name, type: g.type, purpose: g.purpose, units: g.units, working: g.working, labs: g.labCount, departments: g.departments, photoId: g.photoId })) });
+    items: list.map((g) => ({ slug: g.slug, name: g.name, type: g.category, purpose: g.purpose, units: g.units, working: g.working, notWorking: g.notWorking, labs: g.labCount, subtypes: g.subtypes,
+      departments: g.departments.map((d) => ({ department: d.department, units: d.units })), photoId: g.photoId })) });
 });
 publicRouter.get("/colleges/:code/equipment/:slug", async (req, res) => {
   const college = await publicCollege(req.params.code);
   if (!college) return res.status(404).json({ error: "We could not find that college." });
-  const g = (await summary.groups(college.id)).find((x) => x.key === summary.unslug(req.params.slug));
+  const g = summary.findBlock(await summary.groups(college.id), req.params.slug);
   if (!g) return res.status(404).json({ error: "This equipment is not published yet." });
   res.json({ college, equipment: g, summary: await summary.summaryFor(college, g) });
 });

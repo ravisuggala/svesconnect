@@ -105,3 +105,16 @@
 @media (min-width:900px) { .fp-bar { left:256px; } }
 @media (max-width:1000px) { .fp-body { grid-template-columns:1fr; } .fp-side { position:static; order:-1; } .fp-grid { grid-template-columns:1fr; } .fp-card { padding:var(--s-4); } }
 @media print { .fp-bar, .fp-side, .fp-steps { display:none !important; } }
+
+/* Public equipment blocks: department > lab > entries */
+.blk-dept { border:1px solid var(--c-border); border-radius:var(--r-md); margin-bottom:var(--s-2); background:var(--c-surface); }
+.blk-lab { border-top:1px dashed var(--c-border); } .blk-lab:first-child { border-top:0; }
+.blk-row { display:flex; align-items:center; gap:var(--s-2); flex-wrap:wrap; width:100%; border:0; background:transparent; text-align:left; cursor:pointer; padding:10px 12px; font:500 15px var(--f-body); color:var(--c-text); border-radius:var(--r-md); transition:var(--t); }
+.blk-row:hover { background:var(--c-primary-soft); } .blk-head { font-size:16px; }
+.blk-nums { margin-left:auto; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.blk-chev { flex:none; color:var(--c-primary); transition:transform .2s; } .blk-chev.on { transform:rotate(90deg); }
+.blk-inner { padding:0 12px 12px 28px; } .blk-scroll { overflow-x:auto; }
+.blk-table th { width:auto; }
+@media (max-width:640px) { .blk-inner { padding-left:8px; padding-right:8px; } .blk-nums { margin-left:26px; } }
+@media (prefers-reduced-motion: reduce) { .blk-chev { transition:none; } }
+

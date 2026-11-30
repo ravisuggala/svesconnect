@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Download, FlaskConical, Search } from 'lucide-react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, ChevronRight, Download, FlaskConical, Search } from 'lucide-react'
 import { Badge, Card, EmptyState, Skeleton } from '../../ui'
 import { api } from '../../core/api'
 import EquipmentSections from './EquipmentSections'
@@ -16,7 +16,7 @@ const Back = ({ to, children }) => <Link to={to} className="row no-print" style=
 const Err = ({ error }) => <EmptyState title="Not available" icon={FlaskConical}>{error}</EmptyState>
 const units = (n) => `${n} unit${n === 1 ? '' : 's'}`
 
-/** Public: every published equipment of one college, one card per equipment (all departments and labs together). */
+/** Public: every published equipment of one college, one card per kind of equipment (all departments and labs together). */
 export function CollegeEquipment() {
   const { code } = useParams()
   const [q, setQ] = useState('')
@@ -28,11 +28,11 @@ export function CollegeEquipment() {
     <Page>
       <Back to={`/explore/c/${code}`}>{data ? data.college.name : 'Back'}</Back>
       <h1 style={{ fontSize: '2rem' }}>Equipment</h1>
-      <p className="muted" style={{ maxWidth: '70ch' }}>Every published equipment of the college, all departments and labs together. Open one to see where it is available and what it is used for.</p>
+      <p className="muted" style={{ maxWidth: '70ch' }}>The same kind of equipment from every department and lab is counted together. Open a block to see how many each department and lab has.</p>
       <div className="row" style={{ margin: 'var(--s-4) 0', flexWrap: 'wrap' }}>
-        <label className="searchbar"><Search size={16} /><input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search equipment, e.g. lathe, oscilloscope" aria-label="Search equipment" /></label>
-        {data && data.types.length > 1 && <select className="select" style={{ maxWidth: 280 }} value={type} onChange={(e) => setType(e.target.value)} aria-label="Type of equipment"><option value="">All types</option>{data.types.map((t) => <option key={t}>{t}</option>)}</select>}
-        {data && <span className="muted">{data.totals.equipment} equipment · {units(data.totals.units)}</span>}
+        <label className="searchbar"><Search size={16} /><input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search equipment, e.g. computer, projector, microscope" aria-label="Search equipment" /></label>
+        {data && data.types.length > 1 && <select className="select" style={{ maxWidth: 280 }} value={type} onChange={(e) => setType(e.target.value)} aria-label="Category of equipment"><option value="">All categories</option>{data.types.map((t) => <option key={t}>{t}</option>)}</select>}
+        {data && <span className="muted">{data.totals.equipment} block{data.totals.equipment === 1 ? '' : 's'} · {units(data.totals.units)}</span>}
       </div>
       {error ? <Err error={error} /> : !data ? <div className="grid cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} h={180} />)}</div> : !data.items.length ? <EmptyState title="Nothing to show" icon={FlaskConical}>No published equipment matches. Try a different word.</EmptyState> : (
         <div className="grid cols-3">{data.items.map((e) => (
@@ -41,7 +41,7 @@ export function CollegeEquipment() {
             <Badge>{e.type}</Badge>
             <h3 style={{ margin: 'var(--s-2) 0' }}>{e.name}</h3>
             {e.purpose && <p className="muted clamp">{e.purpose}</p>}
-            <div className="counts"><Badge tone="primary">{units(e.units)}</Badge>{e.working !== null && <Badge tone={e.working === e.units ? 'success' : 'warning'}>{e.working} working</Badge>}<Badge>{e.labs} lab{e.labs === 1 ? '' : 's'}</Badge></div>
+            <div className="counts"><Badge tone="primary">{units(e.units)}</Badge>{Object.keys(e.subtypes).length > 1 && Object.entries(e.subtypes).map(([k, v]) => <Badge key={k}>{k} {v}</Badge>)}{e.working !== null && <Badge tone={e.working === e.units ? 'success' : 'warning'}>{e.working} working</Badge>}<Badge>{e.labs} lab{e.labs === 1 ? '' : 's'}</Badge></div>
             <p className="muted" style={{ fontSize: 13 }}>{e.departments.slice(0, 4).map((d) => `${d.department} ${d.units}`).join(' · ')}{e.departments.length > 4 ? ' · …' : ''}</p>
             <p style={{ marginTop: 'var(--s-3)' }}><Link to={`/explore/c/${code}/equipment/${e.slug}`} className="row">Details <ArrowRight size={14} /></Link></p>
           </Card>))}</div>)}
@@ -49,32 +49,64 @@ export function CollegeEquipment() {
   )
 }
 
-/** Public: one equipment across the whole college: summary, counts per department, and the labs that have it. */
+const dash = (v) => v || '–'
+
+/** One lab inside a department: its total, and on opening, every entry exactly as the lab entered it. */
+function LabBlock({ lab, subtypeNames }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="blk-lab">
+      <button type="button" className="blk-row" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <ChevronRight size={16} className={`blk-chev ${open ? 'on' : ''}`} /><b>{lab.lab}</b>
+        <span className="blk-nums"><Badge tone="primary">{units(lab.units)}</Badge>{subtypeNames.length > 0 && Object.entries(lab.subtypes).map(([k, v]) => <Badge key={k}>{k} {v}</Badge>)}{lab.notWorking > 0 && <Badge tone="warning">{lab.notWorking} not working</Badge>}</span>
+      </button>
+      {open && (
+        <div className="blk-inner">
+          <div className="blk-scroll"><table className="kv blk-table"><thead><tr><th>Name as entered</th><th>Make / model</th><th>Configuration</th><th>Year</th><th>Units</th><th>Working</th></tr></thead>
+            <tbody>{lab.entries.map((e) => (
+              <tr key={e.equipmentId}><td><Link to={`/explore/equipment/${e.equipmentId}`}>{e.name}</Link></td><td>{dash(e.brand)}</td><td>{dash([e.variant, e.configuration].filter(Boolean).join(' · '))}</td><td>{dash(e.year)}</td><td>{e.units}</td><td>{e.working === null ? 'not recorded' : e.working}</td></tr>))}</tbody></table></div>
+          <p style={{ margin: 'var(--s-2) 0 0' }}><Link to={`/explore/lab/${lab.labId}`} className="row">Open this lab <ArrowRight size={14} /></Link></p>
+        </div>)}
+    </div>
+  )
+}
+
+/** Public: one block (for example Computers) across the whole college: totals > departments > labs > entries. */
 export function CollegeEquipmentDetail() {
   const { code, slug } = useParams()
+  const [params, setParams] = useSearchParams()
+  const openDept = params.get('dept') || ''
   const { data, error } = useLoad(`/public/colleges/${code}/equipment/${slug}`)
   const g = data?.equipment
+  const toggle = (d) => setParams(openDept === d ? {} : { dept: d }, { replace: true })
+  const kinds = g ? g.subtypeNames.filter((k) => g.subtypes[k]) : []
   return (
     <Page>
       <Back to={`/explore/c/${code}/equipment`}>All equipment</Back>
       {error ? <Err error={error} /> : !data ? <Skeleton h={300} /> : (
         <div style={{ maxWidth: 940 }}>
-          <div className="row"><Badge tone="primary">{data.college.name}</Badge><Badge>{g.type}</Badge></div>
+          <div className="row"><Badge tone="primary">{data.college.name}</Badge><Badge>{g.category}</Badge></div>
           <h1 style={{ fontSize: '2rem', margin: 'var(--s-3) 0' }}>{g.name}</h1>
           <div className="eqhead">
             {g.photoId && <img className="thumb" style={{ maxWidth: 320 }} src={`/api/public/files/${g.photoId}`} alt={g.name} />}
             <div>
-              <div className="counts"><Badge tone="primary">{units(g.units)} in the college</Badge>{g.working !== null && <Badge tone={g.working === g.units ? 'success' : 'warning'}>{g.working} working</Badge>}<Badge>{g.labCount} lab{g.labCount === 1 ? '' : 's'}</Badge></div>
+              <div className="counts"><Badge tone="primary">{units(g.units)}</Badge>{kinds.map((k) => <Badge key={k}>{k} {g.subtypes[k]}</Badge>)}{g.working !== null && <Badge tone="success">{g.working} working</Badge>}{g.notWorking > 0 && <Badge tone="warning">{g.notWorking} not working</Badge>}<Badge>{g.departments.length} department{g.departments.length === 1 ? '' : 's'}</Badge><Badge>{g.labCount} lab{g.labCount === 1 ? '' : 's'}</Badge></div>
               <p style={{ fontSize: '1.05rem', maxWidth: '65ch' }}>{data.summary.text}</p>
             </div>
           </div>
-          <section className="eq-sec"><h3>Units by department</h3>
-            <table className="kv"><tbody>{g.departments.map((d) => <tr key={d.department}><th>{d.department}</th><td>{units(d.units)}</td></tr>)}</tbody></table></section>
-          {g.specs.length > 0 && <section className="eq-sec"><h3>Main specifications</h3><ul className="vlist">{g.specs.map((x) => <li key={x}>{x}</li>)}</ul></section>}
+          <section className="eq-sec"><h3>By department</h3>
+            <p className="muted">Choose a department to see its labs, then a lab to see each entry.</p>
+            {g.departments.map((d) => (
+              <div key={d.department} className="blk-dept">
+                <button type="button" className="blk-row blk-head" aria-expanded={openDept === d.department} onClick={() => toggle(d.department)}>
+                  <ChevronRight size={18} className={`blk-chev ${openDept === d.department ? 'on' : ''}`} /><b>{d.department}</b>
+                  <span className="blk-nums"><span className="muted">{d.labs.length} lab{d.labs.length === 1 ? '' : 's'}</span><Badge tone="primary">{units(d.units)}</Badge>{kinds.length > 0 && kinds.map((k) => <Badge key={k}>{k} {d.subtypes[k] || 0}</Badge>)}{d.notWorking > 0 && <Badge tone="warning">{d.notWorking} not working</Badge>}</span>
+                </button>
+                {openDept === d.department && <div className="blk-inner">{d.labs.map((l) => <LabBlock key={l.labId} lab={l} subtypeNames={kinds} />)}</div>}
+              </div>))}
+          </section>
+          {!g.isFamily && g.specs.length > 0 && <section className="eq-sec"><h3>Main specifications</h3><ul className="vlist">{g.specs.map((x) => <li key={x}>{x}</li>)}</ul></section>}
           {g.courses.length > 0 && <section className="eq-sec"><h3>Used for</h3><ul className="vlist">{g.courses.map((x) => <li key={x}>{x}</li>)}</ul></section>}
-          <section className="eq-sec"><h3>Where it is available</h3>
-            <table className="kv"><thead><tr><th>Department</th><th>Lab</th><th>Units</th><th>Make / model</th></tr></thead><tbody>{g.labs.map((l) => (
-              <tr key={l.equipmentId}><td>{l.department}</td><td><Link to={`/explore/lab/${l.labId}`}>{l.lab}</Link></td><td>{l.units}</td><td>{l.brand || '–'}</td></tr>))}</tbody></table></section>
         </div>)}
     </Page>
   )

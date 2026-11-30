@@ -56,6 +56,32 @@ export function ExploreCollege() {
   )
 }
 
+const count = (n) => `${n} unit${n === 1 ? '' : 's'}`
+const Photo = ({ id, name }) => (id ? <img className="thumb" src={`/api/public/files/${id}`} alt={name} loading="lazy" /> : <div className="thumb thumb-empty"><FlaskConical size={32} /></div>)
+
+/** A lab's equipment, one card per kind. Several entries of the same kind (COMPUTERS, HP Computers) share one card with their total. */
+function LabEquipment({ blocks, collegeCode }) {
+  return (
+    <div className="grid cols-3">{blocks.map((b) => {
+      const one = b.entries.length === 1 ? b.entries[0] : null
+      return (
+        <Card hover key={b.slug}>
+          <Photo id={(one || b.entries.find((e) => e.photoId))?.photoId} name={b.name} />
+          <h3>{one ? one.name : b.name}</h3>
+          <p className="muted clamp">{one ? [one.variant, one.brand].filter(Boolean).join(' · ') || b.category : b.category}</p>
+          <div className="counts"><Badge tone="primary">{count(b.units)}</Badge>{b.working !== null && <Badge tone="success">{b.working} working</Badge>}{b.notWorking > 0 && <Badge tone="warning">{b.notWorking} not working</Badge>}</div>
+          {one ? <p style={{ marginTop: 'var(--s-3)' }}><Link to={`/explore/equipment/${one.equipmentId}`} className="row">Details <ArrowRight size={14} /></Link></p> : (
+            <>
+              <ul className="blk-list">{b.entries.map((e) => (
+                <li key={e.equipmentId}><Link to={`/explore/equipment/${e.equipmentId}`}><b>{e.name}</b></Link> <span className="muted">{count(e.units)}</span>
+                  {(e.brand || e.variant) && <span className="muted blk-sub clamp">{[e.variant, e.brand].filter(Boolean).join(' · ')}</span>}</li>))}</ul>
+              <p><Link to={`/explore/c/${collegeCode}/equipment/${b.slug}`}>See all in the college →</Link></p>
+            </>)}
+        </Card>)
+    })}</div>
+  )
+}
+
 export function ExploreLab() {
   const { id } = useParams()
   const { data, error } = useLoad(`/public/labs/${id}`)
@@ -73,12 +99,7 @@ export function ExploreLab() {
             {data.lab.coordinatorPhone && <p className="muted" style={{ margin: 0 }}>Mobile: <a href={`tel:${data.lab.coordinatorPhone}`}>{data.lab.coordinatorPhone}</a></p>}
             <p className="muted" style={{ margin: 0 }}>{data.lab.department} · {data.lab.collegeAddress}</p>
           </Card>
-          <div className="grid cols-3" style={{ marginTop: 'var(--s-5)' }}>{data.equipment.map((e) => (
-            <Card hover key={e.id}>
-              {e.photoId ? <img className="thumb" src={`/api/public/files/${e.photoId}`} alt={e.name} loading="lazy" /> : <div className="thumb thumb-empty"><FlaskConical size={32} /></div>}
-              <h3>{e.name}</h3><p className="muted">{[e.manufacturer, e.model].filter(Boolean).join(' ') || e.type}</p>
-              {e.status && <Badge tone={e.status === 'Working' ? 'success' : 'warning'}>{e.status}</Badge>}
-              <p style={{ marginTop: 'var(--s-3)' }}><Link to={`/explore/equipment/${e.id}`} className="row">Details <ArrowRight size={14} /></Link></p></Card>))}</div>
+          <div style={{ marginTop: 'var(--s-5)' }}><LabEquipment blocks={data.blocks} collegeCode={data.lab.collegeCode.toLowerCase()} /></div>
         </>)}
     </Page>
   )
@@ -118,12 +139,7 @@ export function ExploreDepartment() {
             <section key={l.id} style={{ marginTop: 'var(--s-6)' }}>
               <div className="row"><FlaskConical size={22} style={{ color: 'var(--c-secondary-brand)' }} /><h2 style={{ fontSize: '1.4rem', margin: 0 }}>{l.name}</h2><span className="spacer" /><Link to={`/explore/lab/${l.id}`} className="row">Lab page <ArrowRight size={14} /></Link></div>
               <p className="muted">{l.description}{[l.building, l.floor && `Floor ${l.floor}`, l.room && `Room ${l.room}`].filter(Boolean).length ? ` · ${[l.building, l.floor && `Floor ${l.floor}`, l.room && `Room ${l.room}`].filter(Boolean).join(', ')}` : ''}</p>
-              <div className="grid cols-3">{l.equipment.map((e) => (
-                <Card hover key={e.id}>
-                  {e.photoId ? <img className="thumb" src={`/api/public/files/${e.photoId}`} alt={e.name} loading="lazy" /> : <div className="thumb thumb-empty"><FlaskConical size={32} /></div>}
-                  <h3>{e.name}</h3><p className="muted">{[e.manufacturer, e.model].filter(Boolean).join(' ') || e.type}</p>
-                  {e.status && <Badge tone={e.status === 'Working' ? 'success' : 'warning'}>{e.status}</Badge>}
-                  <p style={{ marginTop: 'var(--s-3)' }}><Link to={`/explore/equipment/${e.id}`} className="row">Details <ArrowRight size={14} /></Link></p></Card>))}</div>
+              <LabEquipment blocks={l.blocks} collegeCode={code.toLowerCase()} />
             </section>))}
         </>)}
     </Page>

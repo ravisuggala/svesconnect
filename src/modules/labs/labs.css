@@ -116,5 +116,6 @@
 .blk-inner { padding:0 12px 12px 28px; } .blk-scroll { overflow-x:auto; }
 .blk-table th { width:auto; }
 @media (max-width:640px) { .blk-inner { padding-left:8px; padding-right:8px; } .blk-nums { margin-left:26px; } }
+.blk-list { list-style:none; margin:var(--s-2) 0 var(--s-3); padding:0; } .blk-list li { padding:6px 0; border-top:1px dashed var(--c-border); font-size:14px; } .blk-sub { display:block; font-size:13px; } .blk-sub.clamp { display:-webkit-box; }
 @media (prefers-reduced-motion: reduce) { .blk-chev { transition:none; } }
 

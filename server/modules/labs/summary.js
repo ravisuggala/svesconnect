@@ -36,7 +36,7 @@ function buildBlocks(rows, catalogue = new Map(), photo = {}) {
     const qty = Math.max(1, Math.floor(num(d.quantity) || 1));
     const brand = [d.manufacturer, d.model].filter(Boolean).join(" ");
     const specs = (Array.isArray(d.spec_rows) ? d.spec_rows : []).filter((x) => x.k && x.v).map((x) => `${x.k}: ${x.v}`);
-    const entry = { equipmentId: r.id, name: r.name, variant: d.variant || "", brand, year: d.year_bought || "", configuration: short(specs.join("; "), 220), units: qty, working: workingOf(d, qty), subtype: fam?.subtype || null };
+    const entry = { equipmentId: r.id, name: r.name, variant: d.variant || "", brand, year: d.year_bought || "", configuration: short(specs.join("; "), 220), status: d.current_status || "", photoId: photo[r.id] || null, units: qty, working: workingOf(d, qty), subtype: fam?.subtype || null };
     const type = findTemplate(r.template_key)?.label || "Other";
     g.types[type] = (g.types[type] || 0) + 1;
     tally(g, entry);
@@ -70,6 +70,12 @@ function buildBlocks(rows, catalogue = new Map(), photo = {}) {
       photoId: g.photoId,
     };
   }).sort((a, b) => b.units - a.units || a.name.localeCompare(b.name));
+}
+
+/** The same blocks for one lab's own page: each block with the entries of that lab. */
+function labBlocks(rows, photo = {}) {
+  return buildBlocks(rows.map((r) => ({ ...r, lab_id: 0, lab_name: "", department: "" })), new Map(), photo)
+    .map((g) => ({ slug: g.slug, name: g.name, category: g.category, units: g.units, working: g.working, notWorking: g.notWorking, subtypes: g.subtypes, entries: g.departments[0].labs[0].entries }));
 }
 
 // All approved equipment of one college as blocks, with public facts only.
@@ -147,4 +153,4 @@ async function summaryFor(college, g) {
   return { text, source: "template" };
 }
 
-module.exports = { nameKey, slug, unslug, groups, buildBlocks, findBlock, matches, summaryFor };
+module.exports = { nameKey, slug, unslug, groups, buildBlocks, labBlocks, findBlock, matches, summaryFor };

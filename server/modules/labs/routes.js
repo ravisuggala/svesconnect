@@ -480,6 +480,7 @@ publicRouter.get("/colleges/:code/departments/:dept", async (req, res) => {
     if (!lab) labs.push((lab = { id: r.lab_id, name: r.lab_name, description: r.description, building: r.building, floor: r.floor, room: r.room, equipment: [] }));
     lab.equipment.push({ id: r.id, name: r.name, type: findTemplate(r.template_key)?.label, manufacturer: d.manufacturer, model: d.model, status: d.current_status, photoId: photo[r.id] || null });
   }
+  for (const lab of labs) lab.blocks = summary.labBlocks(rows.filter((r) => r.lab_id === lab.id), photo);
   res.json({ college, department, stats: { labs: labs.length, equipment: rows.length, working }, labs });
 });
 
@@ -530,6 +531,7 @@ publicRouter.get("/labs/:id", async (req, res) => {
   const photo = Object.fromEntries(photos.map((p) => [p.equipment_id, p.id]));
   res.json({
     lab,
+    blocks: summary.labBlocks(rows, photo),
     equipment: rows.map((r) => { const d = JSON.parse(r.data || "{}"); return { id: r.id, name: r.name, type: findTemplate(r.template_key)?.label, manufacturer: d.manufacturer, model: d.model, description: d.description, status: d.current_status, photoId: photo[r.id] || null }; }),
   });
 });

@@ -5,16 +5,16 @@ export const fmt = (v) => Number(v || 0).toLocaleString('en-IN')
 /** All money is shown in full rupees with Indian digit grouping (never lakhs or crores). */
 export const money = (v) => `₹\u00a0${Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}` // never wraps after the sign
 
-export function BarList({ data, onPick, empty = 'No data yet' }) {
+export function BarList({ data, onPick, format = (d) => fmt(d.value), empty = 'No data yet' }) {
   if (!data?.length) return <p className="muted">{empty}</p>
   const max = Math.max(...data.map((d) => d.value), 1)
   return (
     <ul className="barlist">{data.map((d) => (
-      <li key={d.label}>
-        <button type="button" className="bl-row" onClick={() => onPick?.(d)} disabled={!onPick}>
+      <li key={d.key ?? d.label}>
+        <button type="button" className="bl-row" onClick={() => onPick?.(d)} disabled={!onPick || !d.value}>
           <span className="bl-label" title={d.label}>{d.label}</span>
-          <span className="bl-track"><i style={{ width: `${Math.max(3, (d.value / max) * 100)}%` }} /></span>
-          <span className="bl-val">{fmt(d.value)}</span>
+          <span className="bl-track"><i style={{ width: d.value ? `${Math.max(3, (d.value / max) * 100)}%` : 0 }} /></span>
+          <span className="bl-val">{format(d)}</span>
         </button>
       </li>))}</ul>
   )

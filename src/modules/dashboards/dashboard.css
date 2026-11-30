@@ -38,3 +38,8 @@
   .tile, .dcard { box-shadow:none !important; }
 }
 .result-card { scroll-margin-top: 90px; }
+
+/* price of one unit charts: long names and full rupee amounts need room */
+.price-top .bl-row { grid-template-columns:minmax(0,1.6fr) minmax(60px,1fr) auto; } .price-top .bl-val, .price-bands .bl-val { white-space:nowrap; } .price-top .bl-label { white-space:normal; overflow-wrap:anywhere; }
+.price-bands .bl-row { grid-template-columns:minmax(0,1fr) minmax(60px,1fr) auto; } .price-note { font-size:13px; margin:0 0 var(--s-2); }
+@media (max-width:640px) { .price-top .bl-row, .price-bands .bl-row { grid-template-columns:minmax(0,1fr) auto; } .price-top .bl-track, .price-bands .bl-track { grid-column:1 / -1; order:3; } }

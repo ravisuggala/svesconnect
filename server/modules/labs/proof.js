@@ -3,6 +3,7 @@ const pool = require("../../db/pool");
 const { proofTable, groupBy, col, num, money } = require("../../core/proof");
 const { findTemplate, HIGH_VALUE_RUPEES } = require("./formSpec");
 const summary = require("./summary");
+const { unitPrice, PRICE_BANDS, bandOf, needsCostCheck, CHECK_BELOW } = require("../../core/money");
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const typeLabel = (key) => findTemplate(key)?.label || "Other";
@@ -65,7 +66,7 @@ const STATES = {
   drafts: ["draft entries", (r) => r.status === "draft"],
   fully: ["fully working published entries", (r) => r.published && r.pub.current_status === "Working"],
   problem: ["published entries with a problem", (r) => r.published && r.pub.current_status && r.pub.current_status !== "Working"],
-  highvalue: ["high-value published entries", (r) => r.published && Number(r.pub.equipment_cost) > HIGH_VALUE_RUPEES],
+  highvalue: ["high-value published entries", (r) => r.published && (unitPrice(r.pub)?.each || 0) > HIGH_VALUE_RUPEES],
   warranty: ["entries with warranty ending this year", (r) => Number(r.draft.year_bought) && Number(r.draft.warranty_years) && Number(r.draft.year_bought) + Number(r.draft.warranty_years) === WARRANTY_YEAR()],
 };
 const STATUS_LABEL = { draft: "Draft", submitted: "Awaiting HOD", rejected: "Sent back", approved: "Published" };
@@ -94,17 +95,39 @@ async function collegeProof(college, scope, q) {
     const rows = names.map((d) => { const rs = labList.filter((l) => l.department === d).map(labRow); return { department: d, labs: rs.length, entries: rs.reduce((t, r) => t + r.entries, 0), published: rs.reduce((t, r) => t + r.published, 0), awaiting: rs.reduce((t, r) => t + r.awaiting, 0), to: `/c/${code}/lab-details?dept=${encodeURIComponent(d)}` }; });
     return proofTable({ title: `Why ${plural(rows.length, "department")}?`, subtitle: subtitle(), columns: [col("department", "Department", { link: true }), num("labs", "Labs"), ...statusCols], rows, unit: "departments" });
   }
+  // The dashboard's price charts (they use the working copy, like the other dashboard figures).
+  if (["prices", "checkcost", "nocost"].includes(m)) {
+    let list = items.map((r) => ({ ...r, price: unitPrice(r.draft) }));
+    const band = PRICE_BANDS.find((b) => b.key === q.band);
+    if (m === "nocost") list = list.filter((r) => !r.price);
+    else list = list.filter((r) => r.price).sort((a, b) => b.price.each - a.price.each || a.name.localeCompare(b.name));
+    if (m === "checkcost") list = list.filter((r) => needsCostCheck(r.price));
+    if (m === "prices" && band) { list = list.filter((r) => bandOf(r.price.each).key === band.key); filters.push(`Price of one unit: ${band.label}`); }
+    const single = m === "prices" && q.id;
+    if (single) list = list.filter((r) => r.id === Number(q.id));
+    const rows = list.map((r) => ({ name: r.name, department: r.department, lab: r.lab, status: STATUS_LABEL[r.status] || r.status, units: r.price ? r.price.units : Math.max(1, Math.floor(Number(r.draft.quantity) || 1)), ...(r.price ? { total: r.price.total, each: r.price.each } : {}), to: `/c/${code}/equipment/${r.id}` }));
+    const columns = [col("name", "Equipment", { link: true }), col("department", "Department"), col("lab", "Lab"), col("status", "Status"), num("units", "Units"), ...(m === "nocost" ? [] : [money("total", "Total cost"), col("each", "Price of one unit", { money: true, noTotal: true })])];
+    const out = proofTable({ title: "", subtitle: subtitle(), columns, rows, unit: m === "checkcost" ? "entries with a cost to check" : m === "nocost" ? "entries without a cost" : "entries" });
+    delete out.totals.each; // prices of one unit are never added up
+    out.title = `Why ${out.count} ${out.unit}?`;
+    out.note = "Price of one unit = total cost ÷ number of units.";
+    if (m === "checkcost") out.note += ` These have more than one unit and work out below ₹${CHECK_BELOW.toLocaleString("en-IN")} each. Check whether the price of one unit was typed instead of the total. Some cheap items are correct. Nothing is changed automatically.`;
+    if (single) { out.title = "Price of one unit: how it is worked out"; out.count = rows[0]?.each || 0; out.countBy = "each"; out.unit = "rupees"; }
+    return out;
+  }
+
   const state = STATES[q.state] ? q.state : m === "investment" ? "published" : "";
   if (state) { items = items.filter(STATES[state][1]); }
   const investment = m === "investment";
   if (investment) items = items.filter((r) => Number(r.pub.equipment_cost) > 0);
   const withCost = investment || state === "highvalue";
   const rows = items.map((r) => ({ name: r.name, type: r.type, department: r.department, lab: r.lab, status: r.published && r.status !== "approved" ? "Published, changes pending" : STATUS_LABEL[r.status] || r.status,
-    units: Math.max(1, Math.floor(Number((r.published && state !== "awaiting" ? r.pub : r.draft).quantity) || 1)), ...(withCost ? { cost: Number(r.pub.equipment_cost) || 0 } : {}), to: `/c/${code}/equipment/${r.id}` }));
-  const columns = [col("name", "Equipment", { link: true }), col("type", "Type"), col("department", "Department"), col("lab", "Lab"), col("status", "Status"), num("units", "Units"), ...(withCost ? [money("cost", "Cost")] : [])];
+    units: Math.max(1, Math.floor(Number((r.published && state !== "awaiting" ? r.pub : r.draft).quantity) || 1)), ...(withCost ? { cost: Number(r.pub.equipment_cost) || 0 } : {}), ...(state === "highvalue" ? { each: unitPrice(r.pub).each } : {}), to: `/c/${code}/equipment/${r.id}` }));
+  const columns = [col("name", "Equipment", { link: true }), col("type", "Type"), col("department", "Department"), col("lab", "Lab"), col("status", "Status"), num("units", "Units"), ...(withCost ? [money("cost", state === "highvalue" ? "Total cost" : "Cost")] : []), ...(state === "highvalue" ? [col("each", "Price of one unit", { money: true, noTotal: true })] : [])];
   const out = proofTable({ title: "", subtitle: subtitle(), columns, rows, countBy: investment ? "cost" : null, unit: investment ? "rupees" : state ? STATES[state][0] : "entries" });
   out.title = investment ? `Investment: how it adds up` : `Why ${out.count} ${out.unit}?`;
   if (investment) out.note = "Published records that have a cost entered. Records without a cost add nothing.";
+  if (state === "highvalue") out.note = `High-value means the price of one unit (total cost ÷ units) is above ₹${HIGH_VALUE_RUPEES.toLocaleString("en-IN")}.`;
   return out;
 }
 

@@ -9,6 +9,7 @@ const searchIndex = () => require("../search/index"); // lazy: keeps the index o
 const summary = require("./summary");
 const { previewOf } = require("../../core/preview");
 const proof = require("./proof");
+const { unitPrice } = require("../../core/money");
 const nameKey = summary.nameKey;
 const { buildSpec, templateList, categoryList, isCurrent, findTemplate, missingRequired, allowedKeys, isVisible, FILE_KINDS, HIGH_VALUE_RUPEES } = require("./formSpec");
 
@@ -138,7 +139,7 @@ collegeRouter.get("/overview", async (req, res) => {
     d.published++;
     const data = JSON.parse(r.pub_data);
     if (data.current_status === "Working") d.working++; else if (data.current_status) d.notWorking++;
-    const cost = n(data.equipment_cost); d.investment += cost; if (cost > HIGH_VALUE_RUPEES) d.highValue++;
+    const cost = n(data.equipment_cost); d.investment += cost; if ((unitPrice(data)?.each || 0) > HIGH_VALUE_RUPEES) d.highValue++; // high-value = price of ONE unit
     types.set(labels[r.template_key] || "Other", (types.get(labels[r.template_key] || "Other") || 0) + 1);
   }
   const departments = [...depts.values()].map((d) => ({ ...d, investment: Math.round(d.investment) })).sort((a, b) => a.department.localeCompare(b.department));

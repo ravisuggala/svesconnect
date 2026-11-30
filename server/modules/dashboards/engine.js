@@ -3,6 +3,7 @@
 // New data sources (research, projects, ...) are added by registering another entity in ENTITIES.
 const pool = require("../../db/pool");
 const { findTemplate } = require("../labs/formSpec");
+const { unitPrice, PRICE_BANDS, bandOf, needsCostCheck } = require("../../core/money");
 
 const num = (v) => Number(v) || 0;
 const low = (v) => String(v ?? "").toLowerCase();
@@ -41,7 +42,7 @@ async function loadFacts(me, college) {
     const c = conditionOf(d, q);
     const published = !!r.pub_data;
     return { id: r.id, name: r.name, type: findTemplate(r.template_key)?.label || "Other", department: r.department, lab: r.lab_name, labId: r.lab_id, incharge: r.incharge || "", inchargeEmail: r.incharge_email || "",
-      location: [r.building, r.floor && `Floor ${r.floor}`, r.room && `Room ${r.room}`].filter(Boolean).join(", "), units: q, ...c, brand: [d.manufacturer, d.model].filter(Boolean).join(" "),
+      location: [r.building, r.floor && `Floor ${r.floor}`, r.room && `Room ${r.room}`].filter(Boolean).join(", "), units: q, ...c, brand: [d.manufacturer, d.model].filter(Boolean).join(" "), price: unitPrice(d),
       year: num(d.year_bought) || null, added: r.created_at, approved: r.approved_at, cost: costOf(d), status: r.status, published,
       statusLabel: published ? (r.status === "approved" ? "Published" : "Published, changes pending") : STATUS_LABEL[r.status] || r.status, purpose: d.description || "", warrantyYears: num(d.warranty_years), amcEnd: d.amc_end || "" };
   });
@@ -246,7 +247,14 @@ async function dashboard(me, college) {
   if (tot.repair + tot.notInUse) alerts.push({ tone: "error", text: `${tot.repair + tot.notInUse} units are under repair or not in use`, ask: "not working equipment by department" });
   const evMonth = new Map(); for (const e of facts.events) { const ym = eventYM(e); const k = `${ym.y}-${String(ym.m || 1).padStart(2, "0")}`; evMonth.set(k, (evMonth.get(k) || 0) + 1); }
   const top = (arr, n) => arr.sort((a, b) => b.value - a.value).slice(0, n);
+  // Costs by the price of ONE unit. Each entry stays separate: prices are never added or averaged across entries.
+  const priced = eq.filter((r) => r.price);
+  const costliest = [...priced].sort((a, b) => b.price.each - a.price.each || a.name.localeCompare(b.name)).slice(0, 10)
+    .map((r) => ({ key: r.id, id: r.id, label: `${r.name} · ${r.lab} (${r.department})`, value: r.price.each }));
+  const priceBands = PRICE_BANDS.map((b) => { const rs = priced.filter((r) => bandOf(r.price.each).key === b.key); return { key: b.key, label: b.label, value: rs.length, units: rs.reduce((t, r) => t + r.price.units, 0) }; });
+
   return {
+    prices: { costliest, bands: priceBands, noCost: eq.length - priced.length, toCheck: priced.filter((r) => needsCostCheck(r.price)).length },
     college: { name: college.name, code: college.code }, scope: facts.sc.dept ? `Department: ${facts.sc.dept}` : "Whole college",
     tiles: { departments: byDept.size, labs: facts.labs.length, hods: facts.hods.length, inCharges: new Set(facts.labs.filter((l) => l.uid).map((l) => l.uid)).size, equipment: tot.records, units: tot.units, working: tot.working, repair: tot.repair, notInUse: tot.notInUse, notRecorded: tot.unknown,
       published: tot.published, pending: tot.pending, investment: tot.cost, events: facts.events.length, publishedEvents: facts.events.filter((e) => e.status === "published").length },

@@ -26,7 +26,7 @@ function ResultTable({ res, finance }) {
 }
 
 function Tile({ label, value, sub, tone, onClick }) {
-  return <button type="button" className={`tile ${tone || ''}`} onClick={onClick} disabled={!onClick}><span className="tile-v">{value}</span><span className="tile-l">{label}</span>{sub && <span className="tile-s">{sub}</span>}</button>
+  return <button type="button" className={`tile ${tone || ''}`} onClick={onClick} disabled={!onClick}><span className={`tile-v ${String(value).startsWith('₹') ? 'amt' : ''}`}>{value}</span><span className="tile-l">{label}</span>{sub && <span className="tile-s">{sub}</span>}</button>
 }
 
 function Charts({ d, pick }) {

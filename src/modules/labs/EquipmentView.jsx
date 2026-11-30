@@ -49,7 +49,7 @@ export default function EquipmentView() {
           <p className="muted">Approving is the final approval and publishes it on the public lab page. Or send it back with a note.</p>
           <div className="row"><Button onClick={() => decide('approve')}><Check size={16} /> Approve & publish</Button><Button variant="ghost" onClick={() => setReject({ note: '' })}><X size={16} /> Send back</Button></div>
         </Card>)}
-      <EquipmentSections sections={spec.sections} data={e.data} highValueLakhs={spec.highValueLakhs} files={files} fileKinds={spec.fileKinds} college={college} />
+      <EquipmentSections sections={spec.sections} data={e.data} highValue={spec.highValue} files={files} fileKinds={spec.fileKinds} college={college} />
       <Modal size="sm" open={!!reject} title="Send back to the coordinator" onClose={() => setReject(null)}>
         {reject && <><div className="field"><label>What needs to be fixed?</label><textarea className="textarea" rows={4} value={reject.note} onChange={(ev) => setReject({ note: ev.target.value })} /></div>
           <div className="row" style={{ justifyContent: 'flex-end' }}><Button variant="ghost" onClick={() => setReject(null)}>Cancel</Button><Button disabled={reject.note.trim().length < 3} onClick={() => decide('reject', reject.note)}>Send back</Button></div></>}

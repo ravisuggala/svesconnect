@@ -9,7 +9,7 @@ const searchIndex = () => require("../search/index"); // lazy: keeps the index o
 const summary = require("./summary");
 const { previewOf } = require("../../core/preview");
 const nameKey = summary.nameKey;
-const { buildSpec, templateList, categoryList, isCurrent, findTemplate, missingRequired, allowedKeys, isVisible, FILE_KINDS } = require("./formSpec");
+const { buildSpec, templateList, categoryList, isCurrent, findTemplate, missingRequired, allowedKeys, isVisible, FILE_KINDS, HIGH_VALUE_RUPEES } = require("./formSpec");
 
 const STORAGE = process.env.STORAGE_DIR || path.join(__dirname, "..", "..", "..", "storage");
 const MAX_FILE = 8 * 1024 * 1024;
@@ -18,7 +18,8 @@ const kindOk = (k) => FILE_KINDS.some((x) => x.key === k);
 
 // What the public may see: no finance, warranty/AMC, internal files or known issues.
 const PUBLIC_SECTIONS = ["basic", "technical", "template", "operations", "usage", "contact"];
-const PUBLIC_HIDDEN_KEYS = new Set(["equipment_cost_lakhs", "known_issues", "warranty_years", "total_cost"]);
+const PUBLIC_HIDDEN_KEYS = new Set(["equipment_cost", "known_issues", "warranty_years", "total_cost"]);
+const publicKey = (k) => !PUBLIC_HIDDEN_KEYS.has(k) && !k.endsWith("annual_operating_cost"); // department templates prefix their keys
 const PUBLIC_FILE_KINDS = ["photos"]; // uploaded documents are never public; only the equipment photo is
 
 const parse = (row) => ({ ...row, data: row.data ? JSON.parse(row.data) : {} });
@@ -59,7 +60,7 @@ function derive(tplKey, d) {
   d.condition = repair || unused || c.note ? { repair, unused, note: c.note || "" } : "";
   d.units_working = qty - repair - unused;
   d.current_status = repair + unused === 0 ? "Working" : d.units_working > 0 ? "Partly working" : repair >= unused ? "Under repair" : "Not in use";
-  if (d.total_cost !== "" && d.total_cost !== undefined && Number.isFinite(Number(d.total_cost))) d.equipment_cost_lakhs = Math.round((Number(d.total_cost) / 100000) * 10000) / 10000; else delete d.equipment_cost_lakhs;
+  if (d.total_cost !== "" && d.total_cost !== undefined && Number.isFinite(Number(d.total_cost))) d.equipment_cost = Math.round(Number(d.total_cost)); else delete d.equipment_cost;
   return d;
 }
 const specText = (d) => [d.detailed_specifications, ...(d.spec_rows || []).map((r) => `${r.k}: ${r.v}`)].filter(Boolean).join("\n");
@@ -126,7 +127,7 @@ collegeRouter.get("/overview", async (req, res) => {
   const [labs] = await pool.query(`SELECT l.id, l.department FROM labs l WHERE ${sc.where}`, sc.params);
   const [rows] = await pool.query(`SELECT l.department, e.lab_id, e.status, e.template_key, e.data, e.pub_data FROM equipment e JOIN labs l ON l.id = e.lab_id WHERE ${sc.where}`, sc.params);
   const labels = Object.fromEntries(templateList().map((t) => [t.key, t.label]));
-  const blank = (department) => ({ department, labs: 0, published: 0, awaiting: 0, sentBack: 0, drafts: 0, working: 0, notWorking: 0, highValue: 0, investmentLakhs: 0 });
+  const blank = (department) => ({ department, labs: 0, published: 0, awaiting: 0, sentBack: 0, drafts: 0, working: 0, notWorking: 0, highValue: 0, investment: 0 });
   const depts = new Map(), types = new Map();
   for (const l of labs) { const d = depts.get(l.department) || blank(l.department); d.labs++; depts.set(l.department, d); }
   for (const r of rows) {
@@ -136,12 +137,12 @@ collegeRouter.get("/overview", async (req, res) => {
     d.published++;
     const data = JSON.parse(r.pub_data);
     if (data.current_status === "Working") d.working++; else if (data.current_status) d.notWorking++;
-    const cost = n(data.equipment_cost_lakhs); d.investmentLakhs += cost; if (cost > 1.5) d.highValue++;
+    const cost = n(data.equipment_cost); d.investment += cost; if (cost > HIGH_VALUE_RUPEES) d.highValue++;
     types.set(labels[r.template_key] || "Other", (types.get(labels[r.template_key] || "Other") || 0) + 1);
   }
-  const departments = [...depts.values()].map((d) => ({ ...d, investmentLakhs: Math.round(d.investmentLakhs * 100) / 100 })).sort((a, b) => a.department.localeCompare(b.department));
+  const departments = [...depts.values()].map((d) => ({ ...d, investment: Math.round(d.investment) })).sort((a, b) => a.department.localeCompare(b.department));
   const sum = (k) => departments.reduce((t, d) => t + d[k], 0);
-  res.json({ departments, totals: { departments: departments.length, labs: sum("labs"), published: sum("published"), awaiting: sum("awaiting"), working: sum("working"), notWorking: sum("notWorking"), investmentLakhs: Math.round(sum("investmentLakhs") * 100) / 100 },
+  res.json({ departments, totals: { departments: departments.length, labs: sum("labs"), published: sum("published"), awaiting: sum("awaiting"), working: sum("working"), notWorking: sum("notWorking"), investment: Math.round(sum("investment")) },
     types: [...types].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count) });
 });
 
@@ -240,7 +241,7 @@ collegeRouter.post("/labs/:id/approve", async (req, res) => {
 });
 
 // ---------- internal reports (HOD: own department, Principal/administrator: whole college). Finance is included here and never public. ----------
-const costOf = (d) => (Number.isFinite(Number(d.total_cost)) && d.total_cost !== "" && d.total_cost !== undefined ? Number(d.total_cost) : d.equipment_cost_lakhs ? Math.round(Number(d.equipment_cost_lakhs) * 100000) : null);
+const costOf = (d) => (Number.isFinite(Number(d.total_cost)) && d.total_cost !== "" && d.total_cost !== undefined ? Number(d.total_cost) : d.equipment_cost ? Number(d.equipment_cost) : null);
 const unitsOf = (d) => Math.max(1, Math.floor(n(d.quantity) || 1));
 const workingOf = (d, q) => (d.units_working !== undefined ? n(d.units_working) : d.current_status === "Working" ? q : null);
 function reportRow(r) {
@@ -485,7 +486,7 @@ publicRouter.get("/colleges/:code/departments/:dept", async (req, res) => {
 // The public part of one equipment record: allowed sections and fields only, and only their values (an allow-list, so a new private field can never leak).
 function publicView(eq) {
   const spec = buildSpec(eq.template_key);
-  const sections = spec.sections.filter((s) => PUBLIC_SECTIONS.includes(s.key)).map((s) => ({ key: s.key, title: s.title, fields: s.fields.filter((f) => !PUBLIC_HIDDEN_KEYS.has(f.key) && isVisible(f, eq.data)) }));
+  const sections = spec.sections.filter((s) => PUBLIC_SECTIONS.includes(s.key)).map((s) => ({ key: s.key, title: s.title, fields: s.fields.filter((f) => publicKey(f.key) && isVisible(f, eq.data)) }));
   const shown = new Set(["name", ...sections.flatMap((s) => s.fields.map((f) => f.key))]);
   const data = Object.fromEntries(Object.entries(eq.data).filter(([k]) => shown.has(k)));
   return { spec, sections, data };

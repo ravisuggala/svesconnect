@@ -38,7 +38,7 @@ export default function EquipmentFlow() {
   }, [college, id, nav])
 
   const spec = state?.spec
-  const hv = spec?.highValueLakhs ?? 1.5
+  const hv = spec?.highValue ?? 150000
   const current = !!spec?.current
 
   const pages = useMemo(() => {

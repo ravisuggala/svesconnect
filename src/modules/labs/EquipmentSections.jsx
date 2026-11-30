@@ -16,7 +16,7 @@ const kindsOf = (s, all) => (Array.isArray(s.files) ? s.files : s.files === true
 
 /** Read-only view of an equipment record, section by section, in the same order as the entry form.
  *  With `files` (internal pages) each uploaded file sits under the question it was uploaded for, with a "Show proof" button. */
-export default function EquipmentSections({ sections, data, highValueLakhs, files, fileKinds, college }) {
+export default function EquipmentSections({ sections, data, highValue, files, fileKinds, college }) {
   const claimed = new Set(sections.flatMap((s) => (Array.isArray(s.files) ? s.files : [])))
   const unclaimed = files ? [...new Set(files.map((f) => f.kind))].filter((k) => !claimed.has(k)) : []
   const label = (k) => fileKinds?.find((x) => x.key === k)?.label || 'Uploaded files'
@@ -26,7 +26,7 @@ export default function EquipmentSections({ sections, data, highValueLakhs, file
   }).filter(Boolean)
   const hasDocsSection = sections.some((s) => s.files === true)
   const out = sections.map((s) => {
-    const rows = s.fields.filter((f) => visible(f, data, highValueLakhs) && !empty(data[f.key]))
+    const rows = s.fields.filter((f) => visible(f, data, highValue) && !empty(data[f.key]))
     const frows = files ? fileRows(kindsOf(s, unclaimed)) : []
     if (!rows.length && !frows.length) return null
     return (

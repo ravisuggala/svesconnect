@@ -50,7 +50,7 @@ function equipmentText(row, data) {
     ["Specifications", "detailed_specifications"], ["Specification table", "spec_rows"], ["Operating range", "operating_range"], ["Accuracy", "accuracy"], ["Location", "location_facility"], ["Building", "building"], ["Room", "room"],
     ["Status", "current_status"], ["Courses", "courses_using"], ["Research projects", "research_projects"], ["Accessibility", "accessibility"], ["Contact", "contact_name"]]) add(l, k);
   const tsec = spec.sections.find((s) => s.key === "template");
-  if (tsec) for (const f of tsec.fields) add(f.label, f.key);
+  if (tsec) for (const f of tsec.fields) if (f.unit !== "₹") add(f.label, f.key); // money is never indexed
   return lines.join("\n");
 }
 

@@ -117,5 +117,6 @@ async function upgradeEquipment() {
     await pool.query("UPDATE users SET lab_id = ? WHERE id = ?", [lab.id, u.id]);
   }
   if (orphans.length) console.log(`Lab records created for ${orphans.length} existing coordinator(s).`);
+  await require("./rupees").convertToRupees(pool);
   await pool.end();
 })().catch((e) => { console.error("Migration failed:", e.message); process.exit(1); });

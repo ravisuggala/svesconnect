@@ -2,12 +2,8 @@ import './charts.css'
 
 /** Small SVG/CSS charts (no chart library). Colours come from the design tokens. */
 export const fmt = (v) => Number(v || 0).toLocaleString('en-IN')
-export const money = (v) => {
-  const n = Number(v || 0)
-  if (n >= 10000000) return `₹ ${(n / 10000000).toFixed(2)} Cr`
-  if (n >= 100000) return `₹ ${(n / 100000).toFixed(2)} L`
-  return `₹ ${n.toLocaleString('en-IN')}`
-}
+/** All money is shown in full rupees with Indian digit grouping (never lakhs or crores). */
+export const money = (v) => `₹\u00a0${Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}` // never wraps after the sign
 
 export function BarList({ data, onPick, empty = 'No data yet' }) {
   if (!data?.length) return <p className="muted">{empty}</p>

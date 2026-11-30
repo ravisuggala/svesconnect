@@ -5,11 +5,12 @@ import { Badge, Button, Card, EmptyState, Skeleton, Table, useToast } from '../.
 import { useAuth } from '../../core/auth'
 import { api } from '../../core/api'
 import SearchBox from '../search/SearchBox'
+import { money } from '../../ui/Charts'
 
 const Counts = ({ l }) => (
   <div className="counts"><Badge tone="success">{l.approved} published</Badge>{l.submitted > 0 && <Badge tone="warning">{l.submitted} awaiting HOD</Badge>}{l.rejected > 0 && <Badge tone="error">{l.rejected} sent back</Badge>}{l.draft > 0 && <Badge>{l.draft} draft{l.draft > 1 ? 's' : ''}</Badge>}</div>
 )
-const Stat = ({ label, value }) => <Card style={{ padding: 'var(--s-4)' }}><div className="muted" style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em' }}>{label}</div><div style={{ font: '800 1.8rem var(--f-head)', color: 'var(--c-primary)' }}>{value}</div></Card>
+const Stat = ({ label, value }) => <Card style={{ padding: 'var(--s-4)' }}><div className="muted" style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em' }}>{label}</div><div style={{ font: `800 ${String(value).startsWith('₹') ? '1.35rem' : '1.8rem'} var(--f-head)`, color: 'var(--c-primary)', whiteSpace: 'nowrap' }}>{value}</div></Card>
 
 /** HOD / Principal / Admin: common information + every lab, department-wise or lab-wise, with links to the published pages and AI search. */
 export default function LabsOverview() {
@@ -52,14 +53,14 @@ export default function LabsOverview() {
         <section style={{ margin: 'var(--s-4) 0' }}>
           <div className="grid cols-4">
             <Stat label="Departments" value={ov.departments} /><Stat label="Labs" value={ov.labs} /><Stat label="Published equipment" value={ov.published} /><Stat label="Awaiting HOD" value={ov.awaiting} />
-            <Stat label="Working" value={ov.working} /><Stat label="Not working" value={ov.notWorking} /><Stat label="Investment (₹ lakhs)" value={ov.investmentLakhs} />
+            <Stat label="Working" value={ov.working} /><Stat label="Not working" value={ov.notWorking} /><Stat label="Investment" value={money(ov.investment)} />
           </div>
           {overview.departments.length > 0 && (
             <div style={{ marginTop: 'var(--s-4)' }}>
               <Table pageSize={10} rows={overview.departments.map((d) => ({ ...d, id: d.department }))} columns={[
                 { key: 'department', label: 'Department', render: (d) => <b>{d.department}</b> },
                 { key: 'labs', label: 'Labs' }, { key: 'published', label: 'Published' }, { key: 'awaiting', label: 'Awaiting HOD' },
-                { key: 'working', label: 'Working' }, { key: 'notWorking', label: 'Not working' }, { key: 'highValue', label: 'High-value' }, { key: 'investmentLakhs', label: '₹ lakhs' },
+                { key: 'working', label: 'Working' }, { key: 'notWorking', label: 'Not working' }, { key: 'highValue', label: 'High-value' }, { key: 'investment', label: 'Investment', render: (d) => money(d.investment) },
                 { key: 'pub', label: '', render: (d) => d.published > 0 && <Link to={pubDept(d.department)} className="row"><ExternalLink size={14} /> Public page</Link> },
               ]} />
             </div>)}

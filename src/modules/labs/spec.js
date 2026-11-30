@@ -1,8 +1,8 @@
 export const empty = (v) => v === undefined || v === null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && v.length === 0)
 
 /** Mirrors the server rule: conditional fields (showIf) and high-value-only fields (cost above the threshold). */
-export function visible(field, data, highValueLakhs = 1.5) {
-  if (field.highValue && !(Number(data.equipment_cost_lakhs) > highValueLakhs)) return false
+export function visible(field, data, highValue = 150000) {
+  if (field.highValue && !(Number(data.equipment_cost) > highValue)) return false
   const c = field.showIf
   if (!c) return true
   const v = data[c.key]
@@ -12,8 +12,8 @@ export function visible(field, data, highValueLakhs = 1.5) {
 }
 
 /** Which uploads are worth asking about for this record (all stay optional). */
-export function fileKindVisible(kind, data, highValueLakhs = 1.5) {
-  const high = Number(data.equipment_cost_lakhs) > highValueLakhs
+export function fileKindVisible(kind, data, highValue = 150000) {
+  const high = Number(data.equipment_cost) > highValue
   if (kind === 'invoice') return high
   if (kind === 'amc_contract') return data.amc_required === 'Yes'
   if (kind === 'training') return data.training_provided === 'Yes'

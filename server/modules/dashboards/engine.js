@@ -23,7 +23,7 @@ function conditionOf(d, q) {
   if (s === "Down") return { working: 0, repair: 0, notInUse: q, unknown: 0 };
   return { working: 0, repair: 0, notInUse: 0, unknown: q };
 }
-const costOf = (d) => (d.total_cost !== "" && d.total_cost !== undefined && Number.isFinite(Number(d.total_cost)) ? Number(d.total_cost) : d.equipment_cost_lakhs ? Math.round(Number(d.equipment_cost_lakhs) * 100000) : 0);
+const costOf = (d) => (d.total_cost !== "" && d.total_cost !== undefined && Number.isFinite(Number(d.total_cost)) ? Number(d.total_cost) : d.equipment_cost ? Number(d.equipment_cost) : 0);
 
 async function loadFacts(me, college) {
   const sc = scopeOf(me, college);

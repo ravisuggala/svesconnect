@@ -2,7 +2,7 @@
 // Based on "SVES Equipment Registration Templates" + the sample equipment format + brochure pages.
 // Field: { key, label, type, options?, required?, help?, unit?, showIf?, highValue? }
 // types: text | textarea | number | date | select | yesno | url | email | tel | list | kv
-const HIGH_VALUE_LAKHS = 1.5; // "High-value equipment" threshold in the template (₹1.5 Lakhs)
+const HIGH_VALUE_RUPEES = 150000; // "High-value equipment" threshold in the template. All money is in full rupees.
 
 const f = (key, label, type = "text", extra = {}) => ({ key, label, type, ...extra });
 const sel = (key, label, options, extra = {}) => f(key, label, "select", { options, ...extra });
@@ -18,7 +18,7 @@ const BASE_SECTIONS = [
     f("key_features", "Key features", "textarea"),
     f("reference_website", "Reference website", "url", { placeholder: "https://" }),
     f("installation_date", "Date of installation", "date"),
-    f("equipment_cost_lakhs", "Equipment cost", "number", { unit: "₹ lakhs", help: "Equipment above ₹1.5 lakh is high-value and asks for the full financial and training details." }),
+    f("equipment_cost", "Equipment cost", "number", { unit: "₹", help: "Enter the full amount in rupees, for example 450000. Equipment above ₹1,50,000 is high-value and asks for the full financial and training details." }),
     f("applications", "Applications", "list", { help: "One application per line, for example “Prototyping & product design”." }),
     f("working_steps", "How it works (steps)", "list", { help: "One step per line, as shown in the equipment handbook." }),
   ] },
@@ -33,8 +33,8 @@ const BASE_SECTIONS = [
     f("grant_name", "Grant / project name", "text", { showIf: { key: "funding_source", in: ["Government Grant", "Industry", "CSR", "Other"] } }),
     f("sanction_order_no", "Sanction order number", "text", { highValue: true, showIf: { key: "funding_source", in: ["Government Grant", "Industry", "CSR", "Other"] } }),
     f("sanction_order_date", "Sanction order date", "date", { highValue: true, showIf: { key: "funding_source", in: ["Government Grant", "Industry", "CSR", "Other"] } }),
-    f("installation_cost_lakhs", "Installation cost (if separate)", "number", { unit: "₹ lakhs", highValue: true }),
-    f("total_investment_lakhs", "Total investment (equipment + installation + other)", "number", { unit: "₹ lakhs", highValue: true }),
+    f("installation_cost", "Installation cost (if separate)", "number", { unit: "₹", help: "Enter the full amount in rupees, for example 25000.", highValue: true }),
+    f("total_investment", "Total investment (equipment + installation + other)", "number", { unit: "₹", help: "Enter the full amount in rupees, for example 475000.", highValue: true }),
   ] },
   { key: "technical", title: "Technical specifications", fields: [
     f("detailed_specifications", "Detailed specifications", "textarea"),
@@ -57,7 +57,7 @@ const BASE_SECTIONS = [
     f("amc_provider", "AMC provider details", "text", { showIf: when("amc_required", "Yes") }),
     f("amc_start", "AMC contract start date", "date", { showIf: when("amc_required", "Yes") }),
     f("amc_end", "AMC contract end date", "date", { showIf: when("amc_required", "Yes") }),
-    f("amc_annual_cost", "Annual AMC cost", "number", { unit: "₹", showIf: when("amc_required", "Yes") }),
+    f("amc_annual_cost", "Annual AMC cost", "number", { unit: "₹", help: "Enter the full amount in rupees.", showIf: when("amc_required", "Yes") }),
     f("amc_last_done", "Last AMC done on", "date", { showIf: when("amc_required", "Yes") }),
     f("last_validation_date", "Date of latest validation / calibration", "date"),
     f("next_calibration_due", "Next calibration due date", "date"),
@@ -178,7 +178,7 @@ const CURRENT_SECTIONS = [
       yn("amc_required", "Is it under an AMC (service contract)?", { help: "An AMC means a company services the equipment regularly for a yearly fee." }),
       f("amc_provider", "AMC company", "text", { showIf: when("amc_required", "Yes"), ...eg("Blue Star Service") }),
       f("amc_end", "AMC valid until", "date", { showIf: when("amc_required", "Yes") }),
-      f("amc_annual_cost", "Yearly AMC cost", "number", { unit: "₹", showIf: when("amc_required", "Yes") }),
+      f("amc_annual_cost", "Yearly AMC cost", "number", { unit: "₹", help: "Enter the full amount in rupees.", ...eg("15000"), showIf: when("amc_required", "Yes") }),
     ] },
   { key: "operation", title: "Operation & safety", files: ["user_manual", "sop"],
     help: "Only the college can see this step. Upload the manual or safety sheet if you have one.",
@@ -211,7 +211,7 @@ const TEMPLATES = [
     f("calibration_valid_until", "Calibration certificate valid until", "date"), sel("calibration_frequency", "Calibration frequency", ["Quarterly", "Half-yearly", "Annual"]),
     f("safety_features", "Safety features"), f("compliance_standards", "Compliance standards", "text", { placeholder: "IEC / IEEE / IS" }),
     sel("spare_parts", "Spare parts availability", ["From manufacturer", "Local vendor"]), f("expected_life_years", "Expected life", "number", { unit: "years" }),
-    f("annual_operating_cost", "Annual operating cost (power + maintenance)", "number", { unit: "₹" }), sel("training_required", "Training required", ["Basic", "Advanced", "Certification needed"]),
+    f("annual_operating_cost", "Annual operating cost (power + maintenance)", "number", { unit: "₹", help: "Enter the full amount in rupees." }), sel("training_required", "Training required", ["Basic", "Advanced", "Certification needed"]),
     f("safety_certification", "Safety certification", "text", { placeholder: "CE / UL / BIS" }),
   ]),
   T("control_systems", "EEE", "Control systems equipment", "cs", [
@@ -300,7 +300,7 @@ const findTemplate = (key) => TEMPLATES.find((t) => t.key === key) || (CATEGORIE
 // Full ordered form for one template: base sections with the template's extra section after "technical".
 function buildSpec(templateKey) {
   const tpl = findTemplate(templateKey);
-  if (isCurrent(templateKey)) return { template: tpl ? { key: tpl.key, label: tpl.label, dept: tpl.dept } : null, sections: CURRENT_SECTIONS, fileKinds: FILE_KINDS, highValueLakhs: null, current: true };
+  if (isCurrent(templateKey)) return { template: tpl ? { key: tpl.key, label: tpl.label, dept: tpl.dept } : null, sections: CURRENT_SECTIONS, fileKinds: FILE_KINDS, highValue: null, current: true };
   const sections = [];
   for (const s of BASE_SECTIONS) {
     sections.push(s);
@@ -308,13 +308,13 @@ function buildSpec(templateKey) {
       sections.push({ key: "template", title: `${tpl.label}: additional details`, fields: tpl.fields.map((x) => ({ ...x, key: `${tpl.prefix}_${x.key}` })) });
     }
   }
-  return { template: tpl ? { key: tpl.key, label: tpl.label, dept: tpl.dept } : null, sections, fileKinds: FILE_KINDS, highValueLakhs: HIGH_VALUE_LAKHS };
+  return { template: tpl ? { key: tpl.key, label: tpl.label, dept: tpl.dept } : null, sections, fileKinds: FILE_KINDS, highValue: HIGH_VALUE_RUPEES };
 }
 
 const empty = (v) => v === undefined || v === null || (typeof v === "string" && !v.trim()) || (Array.isArray(v) && v.length === 0);
 function isVisible(field, data) {
-  const cost = Number(data.equipment_cost_lakhs);
-  if (field.highValue && !(cost > HIGH_VALUE_LAKHS)) return false;
+  const cost = Number(data.equipment_cost);
+  if (field.highValue && !(cost > HIGH_VALUE_RUPEES)) return false;
   const c = field.showIf;
   if (!c) return true;
   const v = data[c.key];
@@ -330,4 +330,4 @@ function missingRequired(spec, data) {
 }
 const allowedKeys = (spec) => new Set(["name", ...spec.sections.flatMap((s) => s.fields.map((x) => x.key))]);
 
-module.exports = { buildSpec, templateList, categoryList, isCurrent, findTemplate, isVisible, missingRequired, allowedKeys, FILE_KINDS, HIGH_VALUE_LAKHS };
+module.exports = { buildSpec, templateList, categoryList, isCurrent, findTemplate, isVisible, missingRequired, allowedKeys, FILE_KINDS, HIGH_VALUE_RUPEES };

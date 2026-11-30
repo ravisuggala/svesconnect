@@ -8,6 +8,7 @@ const { collegeContext } = require("../../core/college");
 const searchIndex = () => require("../search/index"); // lazy: keeps the index optional and avoids load-order issues
 const summary = require("./summary");
 const { previewOf } = require("../../core/preview");
+const proof = require("./proof");
 const nameKey = summary.nameKey;
 const { buildSpec, templateList, categoryList, isCurrent, findTemplate, missingRequired, allowedKeys, isVisible, FILE_KINDS, HIGH_VALUE_RUPEES } = require("./formSpec");
 
@@ -144,6 +145,14 @@ collegeRouter.get("/overview", async (req, res) => {
   const sum = (k) => departments.reduce((t, d) => t + d[k], 0);
   res.json({ departments, totals: { departments: departments.length, labs: sum("labs"), published: sum("published"), awaiting: sum("awaiting"), working: sum("working"), notWorking: sum("notWorking"), investment: Math.round(sum("investment")) },
     types: [...types].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count) });
+});
+
+// The table behind any count on the HOD / Principal / administrator screens (same scope as those screens).
+collegeRouter.get("/proof", async (req, res) => {
+  if (!["hod", "principal", "admin"].includes(req.me.role)) return res.status(403).json({ error: "Not allowed." });
+  const sc = labScope(req.me, req.college);
+  if (!sc) return res.status(403).json({ error: "Not allowed." });
+  res.json(await proof.collegeProof(req.college, sc, req.query));
 });
 
 collegeRouter.get("/labs/:id", async (req, res) => {
@@ -437,12 +446,28 @@ const publicRouter = express.Router();
 
 publicRouter.get("/form-spec", (req, res) => res.json({ templates: templateList(), ...buildSpec(req.query.template) }));
 
+publicRouter.get("/proof", async (req, res) => {
+  if (req.query.m === "colleges") return res.status(404).json({ error: "Not available." });
+  const college = await publicCollege(req.query.college);
+  if (!college) return res.status(404).json({ error: "We could not find that college." });
+  res.json(await proof.publicProof(college, req.query));
+});
+
+// Physical units behind published entries, added up by any column (college or lab).
+async function publishedUnits(by) {
+  const [rows] = await pool.query(`SELECT ${by === "lab_id" ? "lab_id" : "college_id"} AS k, pub_data FROM equipment WHERE pub_data IS NOT NULL`);
+  const out = {};
+  for (const r of rows) out[r.k] = (out[r.k] || 0) + Math.max(1, Math.floor(n(JSON.parse(r.pub_data).quantity) || 1));
+  return out;
+}
+
 publicRouter.get("/explore", async (req, res) => {
   const [rows] = await pool.query(
-    `SELECT c.code, c.name, c.city, COUNT(DISTINCT e.lab_id) AS labs, COUNT(e.id) AS equipment
+    `SELECT c.id, c.code, c.name, c.city, COUNT(DISTINCT e.lab_id) AS labs, COUNT(e.id) AS equipment
        FROM colleges c LEFT JOIN equipment e ON e.college_id = c.id AND e.pub_data IS NOT NULL
       WHERE c.is_central = 0 GROUP BY c.id ORDER BY c.sort_order`);
-  res.json({ colleges: rows.map((r) => ({ ...r, labs: n(r.labs), equipment: n(r.equipment) })) });
+  const units = await publishedUnits("college_id");
+  res.json({ colleges: rows.map(({ id, ...r }) => ({ ...r, labs: n(r.labs), equipment: n(r.equipment), units: units[id] || 0 })) });
 });
 
 publicRouter.get("/colleges/:code", async (req, res) => {
@@ -452,11 +477,12 @@ publicRouter.get("/colleges/:code", async (req, res) => {
     `SELECT l.id, l.department, l.name, l.description, l.building, l.floor, l.room, COUNT(e.id) AS equipment
        FROM labs l JOIN equipment e ON e.lab_id = l.id AND e.pub_data IS NOT NULL
       WHERE l.college_id = ? GROUP BY l.id ORDER BY l.department, l.name`, [college.id]);
+  const units = await publishedUnits("lab_id");
   const departments = [];
   for (const r of rows) {
     let d = departments.find((x) => x.department === r.department);
     if (!d) departments.push((d = { department: r.department, labs: [] }));
-    d.labs.push({ id: r.id, name: r.name, description: r.description, building: r.building, floor: r.floor, room: r.room, equipment: n(r.equipment) });
+    d.labs.push({ id: r.id, name: r.name, description: r.description, building: r.building, floor: r.floor, room: r.room, equipment: n(r.equipment), units: units[r.id] || 0 });
   }
   res.json({ college, departments });
 });
@@ -472,16 +498,16 @@ publicRouter.get("/colleges/:code/departments/:dept", async (req, res) => {
   if (!rows.length) return res.status(404).json({ error: "This department has no published equipment yet." });
   const [photos] = await pool.query("SELECT equipment_id, MIN(id) AS id FROM equipment_files WHERE kind = 'photos' AND equipment_id IN (?) GROUP BY equipment_id", [rows.map((r) => r.id)]);
   const photo = Object.fromEntries(photos.map((p) => [p.equipment_id, p.id]));
-  const labs = []; let working = 0;
+  const labs = [];
   for (const r of rows) {
     const d = JSON.parse(r.data || "{}");
-    if (d.current_status === "Working") working++;
     let lab = labs.find((x) => x.id === r.lab_id);
     if (!lab) labs.push((lab = { id: r.lab_id, name: r.lab_name, description: r.description, building: r.building, floor: r.floor, room: r.room, equipment: [] }));
     lab.equipment.push({ id: r.id, name: r.name, type: findTemplate(r.template_key)?.label, manufacturer: d.manufacturer, model: d.model, status: d.current_status, photoId: photo[r.id] || null });
   }
   for (const lab of labs) lab.blocks = summary.labBlocks(rows.filter((r) => r.lab_id === lab.id), photo);
-  res.json({ college, department, stats: { labs: labs.length, equipment: rows.length, working }, labs });
+  const all = labs.flatMap((l) => l.blocks);
+  res.json({ college, department, stats: { labs: labs.length, equipment: rows.length, units: all.reduce((t, b) => t + b.units, 0), working: all.reduce((t, b) => t + (b.units - b.notWorking - b.entries.reduce((u, e) => u + (e.working === null ? e.units : 0), 0)), 0) }, labs });
 });
 
 // The public part of one equipment record: allowed sections and fields only, and only their values (an allow-list, so a new private field can never leak).

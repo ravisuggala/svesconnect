@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ChevronRight, Download, FlaskConical, Search } from 'lucide-react'
 import { Badge, Card, EmptyState, Skeleton } from '../../ui'
 import { api } from '../../core/api'
 import EquipmentSections from './EquipmentSections'
 import './labs.css'
+import { Count } from '../../ui/CountProof'
 
 const useLoad = (path) => {
   const [s, setS] = useState({ data: null, error: '' })
@@ -15,6 +16,8 @@ const Page = ({ children, className = '' }) => <div className={`container fade-u
 const Back = ({ to, children }) => <Link to={to} className="row no-print" style={{ marginBottom: 'var(--s-3)' }}><ArrowLeft size={14} /> {children}</Link>
 const Err = ({ error }) => <EmptyState title="Not available" icon={FlaskConical}>{error}</EmptyState>
 const units = (n) => `${n} unit${n === 1 ? '' : 's'}`
+// A count inside one equipment block.
+const C = ({ code, slug, m, n, dept, kind, children }) => <Count to="/explore/proof" params={{ m, college: code.toUpperCase(), block: slug, dept, kind }} n={n}>{children}</Count>
 
 /** Public: every published equipment of one college, one card per kind of equipment (all departments and labs together). */
 export function CollegeEquipment() {
@@ -32,7 +35,7 @@ export function CollegeEquipment() {
       <div className="row" style={{ margin: 'var(--s-4) 0', flexWrap: 'wrap' }}>
         <label className="searchbar"><Search size={16} /><input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search equipment, e.g. computer, projector, microscope" aria-label="Search equipment" /></label>
         {data && data.types.length > 1 && <select className="select" style={{ maxWidth: 280 }} value={type} onChange={(e) => setType(e.target.value)} aria-label="Category of equipment"><option value="">All categories</option>{data.types.map((t) => <option key={t}>{t}</option>)}</select>}
-        {data && <span className="muted">{data.totals.equipment} block{data.totals.equipment === 1 ? '' : 's'} · {units(data.totals.units)}</span>}
+        {data && <span className="muted"><Count to="/explore/proof" params={{ m: 'blocks', college: code.toUpperCase(), q: debounced, cat: type }} n={data.totals.equipment}>{data.totals.equipment} block{data.totals.equipment === 1 ? '' : 's'}</Count> · <Count to="/explore/proof" params={{ m: 'units', college: code.toUpperCase(), q: debounced, cat: type }} n={data.totals.units}>{units(data.totals.units)}</Count></span>}
       </div>
       {error ? <Err error={error} /> : !data ? <div className="grid cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} h={180} />)}</div> : !data.items.length ? <EmptyState title="Nothing to show" icon={FlaskConical}>No published equipment matches. Try a different word.</EmptyState> : (
         <div className="grid cols-3">{data.items.map((e) => (
@@ -41,8 +44,8 @@ export function CollegeEquipment() {
             <Badge>{e.type}</Badge>
             <h3 style={{ margin: 'var(--s-2) 0' }}>{e.name}</h3>
             {e.purpose && <p className="muted clamp">{e.purpose}</p>}
-            <div className="counts"><Badge tone="primary">{units(e.units)}</Badge>{Object.keys(e.subtypes).length > 1 && Object.entries(e.subtypes).map(([k, v]) => <Badge key={k}>{k} {v}</Badge>)}{e.working !== null && <Badge tone={e.working === e.units ? 'success' : 'warning'}>{e.working} working</Badge>}<Badge>{e.labs} lab{e.labs === 1 ? '' : 's'}</Badge></div>
-            <p className="muted" style={{ fontSize: 13 }}>{e.departments.slice(0, 4).map((d) => `${d.department} ${d.units}`).join(' · ')}{e.departments.length > 4 ? ' · …' : ''}</p>
+            <div className="counts"><C code={code} slug={e.slug} m="units" n={e.units}><Badge tone="primary">{units(e.units)}</Badge></C>{Object.keys(e.subtypes).length > 1 && Object.entries(e.subtypes).map(([k, v]) => <C key={k} code={code} slug={e.slug} m="units" kind={k} n={v}><Badge>{k} {v}</Badge></C>)}{e.working !== null && <C code={code} slug={e.slug} m="working" n={e.working}><Badge tone={e.working === e.units ? 'success' : 'warning'}>{e.working} working</Badge></C>}<C code={code} slug={e.slug} m="labs" n={e.labs}><Badge>{e.labs} lab{e.labs === 1 ? '' : 's'}</Badge></C></div>
+            <p className="muted" style={{ fontSize: 13 }}>{e.departments.slice(0, 4).map((d, i) => <Fragment key={d.department}>{i > 0 && ' · '}<C code={code} slug={e.slug} m="units" dept={d.department} n={d.units}>{d.department} {d.units}</C></Fragment>)}{e.departments.length > 4 ? ' · …' : ''}</p>
             <p style={{ marginTop: 'var(--s-3)' }}><Link to={`/explore/c/${code}/equipment/${e.slug}`} className="row">Details <ArrowRight size={14} /></Link></p>
           </Card>))}</div>)}
     </Page>
@@ -90,7 +93,7 @@ export function CollegeEquipmentDetail() {
           <div className="eqhead">
             {g.photoId && <img className="thumb" style={{ maxWidth: 320 }} src={`/api/public/files/${g.photoId}`} alt={g.name} />}
             <div>
-              <div className="counts"><Badge tone="primary">{units(g.units)}</Badge>{kinds.map((k) => <Badge key={k}>{k} {g.subtypes[k]}</Badge>)}{g.working !== null && <Badge tone="success">{g.working} working</Badge>}{g.notWorking > 0 && <Badge tone="warning">{g.notWorking} not working</Badge>}<Badge>{g.departments.length} department{g.departments.length === 1 ? '' : 's'}</Badge><Badge>{g.labCount} lab{g.labCount === 1 ? '' : 's'}</Badge></div>
+              <div className="counts"><C code={code} slug={g.slug} m="units" n={g.units}><Badge tone="primary">{units(g.units)}</Badge></C>{kinds.map((k) => <C key={k} code={code} slug={g.slug} m="units" kind={k} n={g.subtypes[k]}><Badge>{k} {g.subtypes[k]}</Badge></C>)}{g.working !== null && <C code={code} slug={g.slug} m="working" n={g.working}><Badge tone="success">{g.working} working</Badge></C>}{g.notWorking > 0 && <C code={code} slug={g.slug} m="notworking" n={g.notWorking}><Badge tone="warning">{g.notWorking} not working</Badge></C>}<C code={code} slug={g.slug} m="departments" n={g.departments.length}><Badge>{g.departments.length} department{g.departments.length === 1 ? '' : 's'}</Badge></C><C code={code} slug={g.slug} m="labs" n={g.labCount}><Badge>{g.labCount} lab{g.labCount === 1 ? '' : 's'}</Badge></C></div>
               <p style={{ fontSize: '1.05rem', maxWidth: '65ch' }}>{data.summary.text}</p>
             </div>
           </div>

@@ -4,6 +4,7 @@ const pool = require("../../db/pool");
 const { hashPassword } = require("../../core/security");
 const { requireAuth, requireRole } = require("../../core/middleware");
 const { defaultPassword } = require("../../core/org");
+const { adminProof } = require("./proof");
 
 const router = express.Router();
 router.use(requireAuth, requireRole("admin", "college_admin"));
@@ -41,6 +42,13 @@ router.get("/summary", async (req, res) => {
   const colleges = rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, ["code", "name", "city", "id"].includes(k) ? v : n(v)])));
   const total = (k) => colleges.reduce((a, c) => a + c[k], 0);
   res.json({ colleges, totals: { colleges: colleges.length, users: total("users"), labs: total("labs"), equipment: total("equipment"), approved: total("approved"), awaiting: total("awaiting"), events: total("events"), publishedEvents: total("publishedEvents"), files: total("files") } });
+});
+
+// ---- the table behind any count in the console (a college administrator only ever gets their own college) ----
+router.get("/proof", async (req, res) => {
+  const out = await adminProof(req.scopeCollege, req.query);
+  if (!out) return res.status(404).json({ error: "Nothing to show for that count." });
+  res.json(out);
 });
 
 // ---- every lab and event, all colleges ----

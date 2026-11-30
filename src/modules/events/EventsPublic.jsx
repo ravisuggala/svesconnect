@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, CalendarDays, Download, FileText, FolderOpen, ImageIcon, MapPin } from 'lucide-react'
 import { Badge, Button, Card, EmptyState, Skeleton } from '../../ui'
 import { api } from '../../core/api'
+import { oneOrMany } from '../../ui/proofUrl'
 import './events.css'
 
 // Public pages (no sign-in): all published events grouped by college, and one page per event with an auto-made summary.
@@ -51,6 +52,29 @@ export function EventsHome() {
   )
 }
 
+/** The four figures of a public event; choosing one lists exactly what is counted. */
+function EventProof({ data }) {
+  const [open, setOpen] = useState('')
+  const stats = data.summary.stats
+  const names = [...new Set(data.files.map((f) => f.folder))]
+  const lists = {
+    files: ['published files', stats.files, data.files.map((f) => [f.title, f.folder])],
+    photos: ['photos', stats.photos, data.files.filter((f) => f.mime?.startsWith('image/')).map((f) => [f.title, f.folder])],
+    folders: ['folders', stats.folders, names.map((n) => [n, `${data.files.filter((f) => f.folder === n).length} files`])],
+    contributors: ['contributors', stats.contributors, data.summary.credits.map((c) => [c, `${data.files.filter((f) => f.contributor === c).length} files`])],
+  }
+  const cur = lists[open]
+  return (
+    <>
+      <div className="ev-stats">{Object.entries(lists).map(([k, [word, n]]) => <button key={k} type="button" className={`ev-stat ${open === k ? 'on' : ''}`} disabled={!n} aria-expanded={open === k} onClick={() => setOpen(open === k ? '' : k)}><b>{n}</b>{word}</button>)}</div>
+      {cur && (
+        <section className="eq-proof"><h3>{oneOrMany(`Why ${cur[1]} ${cur[0]}?`)}</h3>
+          <table><tbody>{cur[2].map(([a, b], i) => <tr key={i}><td>{i + 1}</td><td>{a}</td><td>{b}</td></tr>)}</tbody></table>
+          <p className="muted">{cur[2].length === cur[1] ? `Rows in this list: ${cur[2].length}, the same as the count.` : `Rows in this list: ${cur[2].length}; the count shows ${cur[1]}.`}</p></section>)}
+    </>
+  )
+}
+
 export function EventPublic() {
   const { id } = useParams()
   const { data, error } = useLoad(`/public/events/${id}`)
@@ -72,10 +96,7 @@ export function EventPublic() {
           </p>
           <Card style={{ marginTop: 'var(--s-4)' }}><h3>About this event</h3><p style={{ maxWidth: '78ch' }}>{data.summary.overview}</p>
             {data.summary.credits.length > 0 && <p className="muted" style={{ marginBottom: 0 }}>Contributors: {data.summary.credits.join(', ')}</p>}</Card>
-          <div className="ev-stats">
-            <div className="ev-stat"><b>{data.summary.stats.files}</b>published files</div><div className="ev-stat"><b>{data.summary.stats.photos}</b>photos</div>
-            <div className="ev-stat"><b>{data.summary.stats.folders}</b>folders</div><div className="ev-stat"><b>{data.summary.stats.contributors}</b>contributors</div>
-          </div>
+          <EventProof data={data} />
           {data.summary.highlights.length > 0 && (
             <section style={{ margin: 'var(--s-5) 0' }}><h3>Highlights from the documents</h3>
               {data.summary.highlights.map((h) => <div className="ev-hl" key={h.fileId}><div>{h.text}</div><small>{h.folder} · {h.source}</small></div>)}</section>)}

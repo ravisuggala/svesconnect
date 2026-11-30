@@ -22,6 +22,7 @@ import Dashboard from './modules/dashboards/Dashboard'
 import { EquipmentReport, LabsReport } from './modules/labs/Reports'
 import { CollegeEquipment, CollegeEquipmentDetail, PublicLabRecord } from './modules/labs/PublicEquipment'
 import { ExploreCollege, ExploreColleges, ExploreDepartment, ExploreEquipment, ExploreLab } from './modules/labs/Explore'
+import { ProofPage } from './ui/CountProof'
 import AdminConsole from './modules/admin/AdminConsole'
 import { EventPublic, EventsHome } from './modules/events/EventsPublic'
 import EventsManage from './modules/events/EventsManage'
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/explore" element={<ExploreColleges />} />
+          <Route path="/explore/proof" element={<ProofPage kind="public" />} />
           <Route path="/explore/c/:code" element={<ExploreCollege />} />
           <Route path="/explore/c/:code/d/:dept" element={<ExploreDepartment />} />
           <Route path="/explore/c/:code/equipment" element={<CollegeEquipment />} />
@@ -78,10 +80,12 @@ export default function App() {
             <Route path="lab-details/:labId/record" element={<RequireAuth roles={['hod', 'principal', 'admin']}><LabRecord /></RequireAuth>} />
             <Route path="lab-details/:labId" element={<RequireAuth roles={['hod', 'principal', 'admin', 'lab_incharge']}><LabDetail /></RequireAuth>} />
             <Route path="equipment/:id" element={<EquipmentView />} />
+            <Route path="proof" element={<RequireAuth roles={['hod', 'principal', 'admin']}><ProofPage kind="college" /></RequireAuth>} />
             <Route path="events" element={<RequireAuth roles={['hod', 'principal', 'admin']}><EventsManage /></RequireAuth>} />
             <Route path="event/:id" element={<EventWorkspace />} />
             <Route path="principal" element={<RequireAuth roles={['admin']}><Accounts kind="principal" /></RequireAuth>} />
           </Route>
+          <Route path="/admin/proof" element={<RequireAuth roles={['admin']}><ProofPage kind="admin" /></RequireAuth>} />
           {MODULES.filter((m) => m.key !== 'events').map((m) => {
             const page = IMPLEMENTED[m.key] ?? <ModulePlaceholder module={m} />
             return <Route key={m.key} path={m.path} element={m.needsLogin ? <RequireAuth roles={m.roles}>{page}</RequireAuth> : page} />

@@ -6,10 +6,12 @@ import { useAuth } from '../../core/auth'
 import { api } from '../../core/api'
 import SearchBox from '../search/SearchBox'
 import { money } from '../../ui/Charts'
+import { Count } from '../../ui/CountProof'
 
-const Counts = ({ l }) => (
-  <div className="counts"><Badge tone="success">{l.approved} published</Badge>{l.submitted > 0 && <Badge tone="warning">{l.submitted} awaiting HOD</Badge>}{l.rejected > 0 && <Badge tone="error">{l.rejected} sent back</Badge>}{l.draft > 0 && <Badge>{l.draft} draft{l.draft > 1 ? 's' : ''}</Badge>}</div>
-)
+const Counts = ({ l, to }) => {
+  const badge = (state, n, tone, text) => <Count to={to} params={{ m: 'entries', lab: l.id, state }} n={n}><Badge tone={tone}>{text}</Badge></Count>
+  return <div className="counts">{badge('published', l.approved, 'success', `${l.approved} published`)}{l.submitted > 0 && badge('awaiting', l.submitted, 'warning', `${l.submitted} awaiting HOD`)}{l.rejected > 0 && badge('sentback', l.rejected, 'error', `${l.rejected} sent back`)}{l.draft > 0 && badge('drafts', l.draft, '', `${l.draft} draft${l.draft > 1 ? 's' : ''}`)}</div>
+}
 const Stat = ({ label, value }) => <Card style={{ padding: 'var(--s-4)' }}><div className="muted" style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em' }}>{label}</div><div style={{ font: `800 ${String(value).startsWith('₹') ? '1.35rem' : '1.8rem'} var(--f-head)`, color: 'var(--c-primary)', whiteSpace: 'nowrap' }}>{value}</div></Card>
 
 /** HOD / Principal / Admin: common information + every lab, department-wise or lab-wise, with links to the published pages and AI search. */
@@ -34,13 +36,16 @@ export default function LabsOverview() {
   const isHod = user.role === 'hod'
   const pubDept = (d) => `/explore/c/${college}/d/${encodeURIComponent(d)}`
   const ov = overview?.totals
+  const proofTo = `/c/${college}/proof`
+  const tile = (label, value, params, shown = value) => <Count to={proofTo} params={params} n={value} className="count-block"><Stat label={label} value={shown} /></Count>
+  const cellCount = (n, params, shown = n) => <Count to={proofTo} params={params} n={n}>{shown}</Count>
 
   const columns = [
     { key: 'department', label: 'Department' },
     { key: 'name', label: 'Lab', render: (l) => <b>{l.name}</b> },
     { key: 'coordinator', label: 'Coordinator', render: (l) => (l.coordinator ? <>{l.coordinator}<br /><span className="muted" style={{ fontSize: 12 }}>{l.coordinatorEmail}</span></> : '') },
     { key: 'loc', label: 'Location', render: (l) => [l.building, l.room].filter(Boolean).join(' · ') || '—' },
-    { key: 'counts', label: 'Equipment', render: (l) => <Counts l={l} /> },
+    { key: 'counts', label: 'Equipment', render: (l) => <Counts l={l} to={proofTo} /> },
     { key: 'go', label: '', render: (l) => <span className="row" style={{ gap: 10, flexWrap: 'nowrap' }}><Link to={`/c/${college}/lab-details/${l.id}`}>Open</Link>{l.approved > 0 && <Link to={`/explore/lab/${l.id}`} title="Published page"><ExternalLink size={14} /></Link>}</span> },
   ]
 
@@ -52,19 +57,24 @@ export default function LabsOverview() {
       {ov && (
         <section style={{ margin: 'var(--s-4) 0' }}>
           <div className="grid cols-4">
-            <Stat label="Departments" value={ov.departments} /><Stat label="Labs" value={ov.labs} /><Stat label="Published equipment" value={ov.published} /><Stat label="Awaiting HOD" value={ov.awaiting} />
-            <Stat label="Working" value={ov.working} /><Stat label="Not working" value={ov.notWorking} /><Stat label="Investment" value={money(ov.investment)} />
+            {tile('Departments', ov.departments, { m: 'departments' })}{tile('Labs', ov.labs, { m: 'labs' })}{tile('Published entries', ov.published, { m: 'entries', state: 'published' })}{tile('Awaiting HOD', ov.awaiting, { m: 'entries', state: 'awaiting' })}
+            {tile('Fully working entries', ov.working, { m: 'entries', state: 'fully' })}{tile('Entries with a problem', ov.notWorking, { m: 'entries', state: 'problem' })}{tile('Investment', ov.investment, { m: 'investment' }, money(ov.investment))}
           </div>
           {overview.departments.length > 0 && (
             <div style={{ marginTop: 'var(--s-4)' }}>
               <Table pageSize={10} rows={overview.departments.map((d) => ({ ...d, id: d.department }))} columns={[
                 { key: 'department', label: 'Department', render: (d) => <b>{d.department}</b> },
-                { key: 'labs', label: 'Labs' }, { key: 'published', label: 'Published' }, { key: 'awaiting', label: 'Awaiting HOD' },
-                { key: 'working', label: 'Working' }, { key: 'notWorking', label: 'Not working' }, { key: 'highValue', label: 'High-value' }, { key: 'investment', label: 'Investment', render: (d) => money(d.investment) },
+                { key: 'labs', label: 'Labs', render: (d) => cellCount(d.labs, { m: 'labs', dept: d.department }) },
+                { key: 'published', label: 'Published', render: (d) => cellCount(d.published, { m: 'entries', state: 'published', dept: d.department }) },
+                { key: 'awaiting', label: 'Awaiting HOD', render: (d) => cellCount(d.awaiting, { m: 'entries', state: 'awaiting', dept: d.department }) },
+                { key: 'working', label: 'Fully working', render: (d) => cellCount(d.working, { m: 'entries', state: 'fully', dept: d.department }) },
+                { key: 'notWorking', label: 'With a problem', render: (d) => cellCount(d.notWorking, { m: 'entries', state: 'problem', dept: d.department }) },
+                { key: 'highValue', label: 'High-value', render: (d) => cellCount(d.highValue, { m: 'entries', state: 'highvalue', dept: d.department }) },
+                { key: 'investment', label: 'Investment', render: (d) => cellCount(d.investment, { m: 'investment', dept: d.department }, money(d.investment)) },
                 { key: 'pub', label: '', render: (d) => d.published > 0 && <Link to={pubDept(d.department)} className="row"><ExternalLink size={14} /> Public page</Link> },
               ]} />
             </div>)}
-          {overview.types.length > 0 && <div className="counts" style={{ marginTop: 'var(--s-3)' }}>{overview.types.slice(0, 8).map((t) => <Badge key={t.label} tone="primary">{t.label}: {t.count}</Badge>)}</div>}
+          {overview.types.length > 0 && <div className="counts" style={{ marginTop: 'var(--s-3)' }}>{overview.types.slice(0, 8).map((t) => <Count key={t.label} to={proofTo} params={{ m: 'entries', state: 'published', type: t.label }} n={t.count}><Badge tone="primary">{t.label}: {t.count}</Badge></Count>)}</div>}
         </section>)}
 
       <Card style={{ margin: 'var(--s-4) 0' }}>
@@ -85,14 +95,14 @@ export default function LabsOverview() {
       {view === 'labs' && shown.length > 0 && <Table columns={columns} rows={shown} pageSize={15} />}
       {view === 'dept' && Object.keys(byDept).map((d) => (
         <section key={d} style={{ marginTop: 'var(--s-5)' }}>
-          <h3 style={{ color: 'var(--c-primary)' }}>{d} <span className="muted" style={{ fontWeight: 400, fontSize: 14 }}>· {byDept[d].length} labs</span>
+          <h3 style={{ color: 'var(--c-primary)' }}>{d} <span className="muted" style={{ fontWeight: 400, fontSize: 14 }}>· {dept || q ? `${byDept[d].length} labs` : <Count to={proofTo} params={{ m: 'labs', dept: d }} n={byDept[d].length}>{byDept[d].length} labs</Count>}</span>
             {byDept[d].some((l) => l.approved > 0) && <Link to={pubDept(d)} style={{ fontSize: 14, fontWeight: 600, marginLeft: 12 }}>Department page <ExternalLink size={12} /></Link>}</h3>
           <div className="grid cols-3">{byDept[d].map((l) => (
             <Card hover key={l.id} className="labcard" style={isHod && l.submitted ? { borderColor: 'var(--c-secondary)' } : undefined}>
               <h3>{l.name}</h3><span className="muted">{[l.building, l.room].filter(Boolean).join(' · ') || 'Location not set'}</span>
               {l.coordinator && <div className="muted" style={{ fontSize: 13 }}>Coordinator: {l.coordinator}</div>}
-              <Counts l={l} />
-              {isHod && l.submitted > 0 && <p style={{ color: 'var(--c-secondary)', fontWeight: 700 }}>{l.submitted} waiting for your approval</p>}
+              <Counts l={l} to={proofTo} />
+              {isHod && l.submitted > 0 && <p style={{ color: 'var(--c-secondary)', fontWeight: 700 }}><Count to={proofTo} params={{ m: 'entries', state: 'awaiting', lab: l.id }} n={l.submitted}>{l.submitted} waiting for your approval</Count></p>}
               <span className="row" style={{ gap: 14 }}><Link to={`/c/${college}/lab-details/${l.id}/review`}>{isHod ? 'Review & approve' : 'Open lab'}</Link>{l.approved > 0 && <Link to={`/explore/lab/${l.id}`} className="row"><ExternalLink size={13} /> Published page</Link>}</span>
             </Card>))}</div>
         </section>))}

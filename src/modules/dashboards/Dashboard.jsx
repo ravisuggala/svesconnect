@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { Download, FileText, Filter, Sparkles, X } from 'lucide-react'
 import { Badge, Button, Card, EmptyState, Modal, Skeleton, useToast } from '../../ui'
 import { BarList, Columns, Donut, Stacked, fmt, money } from '../../ui/Charts'
@@ -33,13 +33,13 @@ function Charts({ d, pick }) {
   const t = d.tiles
   return (
     <div className="dgrid">
-      <Card className="dcard"><h3>Equipment condition</h3><Donut center={fmt(t.units)} sub="units" parts={[{ label: 'Working', value: t.working, color: COLORS.working }, { label: 'Needs repair', value: t.repair, color: COLORS.repair }, { label: 'Not in use', value: t.notInUse, color: COLORS.notInUse }, ...(t.notRecorded ? [{ label: 'Not recorded', value: t.notRecorded, color: COLORS.unknown }] : [])]} /></Card>
-      <Card className="dcard"><h3>Units by department</h3><BarList data={d.unitsByDepartment} onPick={(x) => pick({ entity: 'equipment', filters: { department: x.label }, groupBy: 'type' })} /></Card>
-      <Card className="dcard"><h3>Approval progress</h3><Stacked rows={d.approval.map((a) => ({ label: a.department, published: a.published, pending: a.pending, draft: a.draft }))} parts={[{ key: 'published', label: 'Published', color: COLORS.working }, { key: 'pending', label: 'Awaiting HOD', color: COLORS.repair }, { key: 'draft', label: 'With in-charge', color: COLORS.unknown }]} /></Card>
-      <Card className="dcard"><h3>Top equipment types</h3><BarList data={d.topTypes} onPick={(x) => pick({ entity: 'equipment', filters: { type: x.label }, groupBy: 'department' })} /></Card>
-      <Card className="dcard wide"><h3>Equipment bought per year (units)</h3><Columns data={d.boughtPerYear} empty="Add the year bought in the equipment details to see this chart." /></Card>
-      <Card className="dcard"><h3>Most common equipment</h3><BarList data={d.topEquipment} onPick={(x) => pick({ entity: 'equipment', filters: { equipment: x.label } })} /></Card>
-      <Card className="dcard wide"><h3>Events per month</h3><Columns data={d.eventsByMonth} empty="No events yet." /></Card>
+      <Card className="dcard"><h3>Equipment condition</h3><Donut center={fmt(t.units)} sub="units" onPick={pick && ((p) => pick({ entity: 'equipment', filters: { condition: p.pick } }))} parts={[{ label: 'Working', value: t.working, color: COLORS.working, pick: 'working' }, { label: 'Needs repair', value: t.repair, color: COLORS.repair, pick: 'repair' }, { label: 'Not in use', value: t.notInUse, color: COLORS.notInUse, pick: 'not_in_use' }, ...(t.notRecorded ? [{ label: 'Not recorded', value: t.notRecorded, color: COLORS.unknown }] : [])]} /></Card>
+      <Card className="dcard"><h3>Units by department</h3><BarList data={d.unitsByDepartment} onPick={pick && ((x) => pick({ entity: 'equipment', filters: { department: x.label }, groupBy: 'type' }))} /></Card>
+      <Card className="dcard"><h3>Approval progress</h3><Stacked onPick={pick && ((r) => pick({ entity: 'equipment', filters: { department: r.label } }))} rows={d.approval.map((a) => ({ label: a.department, published: a.published, pending: a.pending, draft: a.draft }))} parts={[{ key: 'published', label: 'Published', color: COLORS.working }, { key: 'pending', label: 'Awaiting HOD', color: COLORS.repair }, { key: 'draft', label: 'With in-charge', color: COLORS.unknown }]} /></Card>
+      <Card className="dcard"><h3>Top equipment types</h3><BarList data={d.topTypes} onPick={pick && ((x) => pick({ entity: 'equipment', filters: { type: x.label }, groupBy: 'department' }))} /></Card>
+      <Card className="dcard wide"><h3>Equipment bought per year (units)</h3><Columns data={d.boughtPerYear} onPick={pick && ((x) => pick({ entity: 'equipment', filters: { boughtFrom: Number(x.label), boughtTo: Number(x.label) } }))} empty="Add the year bought in the equipment details to see this chart." /></Card>
+      <Card className="dcard"><h3>Most common equipment</h3><BarList data={d.topEquipment} onPick={pick && ((x) => pick({ entity: 'equipment', filters: { equipment: x.label } }))} /></Card>
+      <Card className="dcard wide"><h3>Events per month</h3><Columns data={d.eventsByMonth} onPick={pick && ((x) => pick({ entity: 'events', filters: { year: Number(x.label.slice(0, 4)), month: Number(x.label.slice(5)) } }))} empty="No events yet." /></Card>
     </div>
   )
 }
@@ -47,6 +47,7 @@ function Charts({ d, pick }) {
 /** Principal / HOD / administrator dashboard: numbers, charts, an ask-anything box, filters and PDF reports. */
 export default function Dashboard() {
   const { college } = useParams()
+  const nav = useNavigate()
   const { user } = useAuth()
   const toast = useToast()
   const [d, setD] = useState(null)
@@ -177,7 +178,7 @@ export default function Dashboard() {
         {tileFor('Events', t.events, { entity: 'events' }, '', `${t.publishedEvents} published`)}
       </section>
 
-      {d.alerts.length > 0 && <section className="alerts no-print">{d.alerts.map((a) => <button key={a.text} type="button" className={`alert ${a.tone}`} onClick={() => a.ask && ask(a.ask)} disabled={!a.ask}>{a.text}</button>)}</section>}
+      {d.alerts.length > 0 && <section className="alerts no-print">{d.alerts.map((a) => <button key={a.text} type="button" className={`alert ${a.tone}`} onClick={() => (a.ask ? ask(a.ask) : nav(`/c/${college}/proof?m=entries&state=warranty`))}>{a.text}</button>)}</section>}
       <div className="no-print"><Charts d={d} pick={runRequest} /></div>
 
       <Modal open={reportOpen} title="Download PDF report" onClose={() => setReportOpen(false)}>
@@ -192,7 +193,7 @@ export default function Dashboard() {
         <section className="print-report">
           <header><h1>{d.college.name}</h1><p>{d.scope} · Report dated {today}</p></header>
           {report.include.tiles && <div className="pr-tiles">{[['Departments', t.departments], ['Labs', t.labs], ['Lab in-charges', t.inCharges], ['Equipment records', t.equipment], ['Total units', fmt(t.units)], ['Working', fmt(t.working)], ['Needs repair', fmt(t.repair)], ['Not in use', fmt(t.notInUse)], ['Published', t.published], ['Awaiting HOD', t.pending], ...(report.finance ? [['Investment', money(t.investment)]] : []), ['Events', t.events]].map(([l, v]) => <div key={l}><b>{v}</b><span>{l}</span></div>)}</div>}
-          {report.include.charts && <Charts d={d} pick={() => {}} />}
+          {report.include.charts && <Charts d={d} />}
           {Object.entries({ departments: 'Departments', labs: 'Labs', hods: 'Heads of Department', incharges: 'Lab in-charges (faculty-wise)', equipment: 'Equipment list', events: 'Events' }).map(([k, label]) => report.tables[k] && <div key={k} className="pr-table"><h2>{label}</h2><ResultTable res={report.tables[k]} finance={report.finance} /></div>)}
         </section>)}
     </div>

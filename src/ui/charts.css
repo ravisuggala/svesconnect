@@ -13,3 +13,6 @@
 .donut-n { font:800 22px var(--f-head); fill:var(--c-ink); } .donut-s { font:600 9px var(--f-body); fill:var(--c-muted); text-transform:uppercase; letter-spacing:.05em; }
 .legend { list-style:none; margin:0; padding:0; display:grid; gap:6px; font-size:13px; } .legend li { display:flex; align-items:center; gap:8px; } .legend i { width:12px; height:12px; border-radius:4px; display:inline-block; }
 .row-legend { display:flex; flex-wrap:wrap; gap:14px; margin-bottom:6px; }
+
+button.col-btn { background:transparent; border:0; padding:0; font:inherit; color:inherit; cursor:pointer; } button.col-btn:hover { outline:2px solid var(--c-primary); border-radius:var(--r-sm); }
+.legend-btn { background:transparent; border:0; padding:0 2px; font:700 inherit; color:var(--c-primary); text-decoration:underline dotted; text-underline-offset:3px; cursor:pointer; }

@@ -42,7 +42,7 @@ export default function EventsManage() {
     { key: 'department', label: 'Department', render: (e) => e.department || 'College-wide' },
     { key: 'academic_year', label: 'Year' },
     { key: 'status', label: 'Status', render: (e) => <Badge tone={e.status === 'published' ? 'success' : 'warning'}>{e.status === 'published' ? 'Published' : 'Not published'}</Badge> },
-    { key: 'files', label: 'Files', render: (e) => `${e.files} (${e.publicFiles} public)` },
+    { key: 'files', label: 'Files', render: (e) => (Number(e.files) ? <Link to={`/c/${college}/event/${e.id}`} title="Show these files">{e.files} ({e.publicFiles || 0} public)</Link> : `0 (0 public)`) },
     { key: 'coordinator', label: 'Coordinator', render: (e) => e.coordinator || '—' },
   ]
   return (

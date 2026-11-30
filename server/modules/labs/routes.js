@@ -296,7 +296,9 @@ collegeRouter.get("/equipment/:id", async (req, res) => {
   if (!eq) return res.status(404).json({ error: "Equipment not found." });
   const [files] = await pool.query("SELECT id, kind, original_name AS name, size FROM equipment_files WHERE equipment_id = ? ORDER BY id", [eq.id]);
   const spec = buildSpec(eq.template_key);
+  const [[where]] = await pool.query("SELECT l.building, l.floor, l.room, COALESCE(NULLIF(l.contact_name, ''), u.name) AS coordinator, COALESCE(NULLIF(l.contact_email, ''), u.email) AS email, l.contact_phone AS phone FROM labs l LEFT JOIN users u ON u.id = l.incharge_user_id WHERE l.id = ?", [eq.lab_id]);
   res.json({
+    college: req.college.name, where: where || {},
     equipment: { id: eq.id, name: eq.name, status: eq.status, published: !!eq.pub_data, templateKey: eq.template_key, labId: eq.lab_id, labName: eq.lab_name, department: eq.lab_department, reviewNote: eq.review_note, data: eq.data, submittedAt: eq.submitted_at, verifiedAt: eq.verified_at, approvedAt: eq.approved_at },
     files, spec,
     can: { edit: canEdit(req.me, eq), review: reviewAction(req.me, eq), delete: req.me.role === "admin" || (isOwner(req.me, eq) && eq.status === "draft" && !eq.pub_data) },

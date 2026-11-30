@@ -105,7 +105,7 @@ function runEquipment(facts, req, finance) {
   const rows = filterEquipment(facts.equipment, req.filters);
   if (req.groupBy && GROUP_KEY[req.groupBy]) {
     const m = new Map();
-    for (const r of rows) { const k = GROUP_KEY[req.groupBy](r); m.set(k, addTo(m.get(k) || { label: k, ...blankAgg() }, r)); }
+    for (const r of rows) { const k = GROUP_KEY[req.groupBy](r); const g = addTo(m.get(k) || { label: k, ids: [], ...blankAgg() }, r); g.ids.push(r.id); m.set(k, g); }
     const out = [...m.values()].sort((a, b) => (req.groupBy === "month" || req.groupBy === "year" ? a.label.localeCompare(b.label) : b.units - a.units));
     return { columns: [C("label", GROUP_LABEL[req.groupBy]), C("records", "Equipment", { num: true }), ...METRIC_COLS(finance)], rows: out, totals: sumTotals(out, ["records", "units", "working", "repair", "notInUse", ...(finance ? ["cost"] : [])]) };
   }
@@ -128,7 +128,7 @@ function runGrouped(facts, req, finance, kind) { // labs | incharges | departmen
     g.labs.push(l.name); g.labIds.add(l.id); groups.set(k, g);
   }
   for (const r of eq) for (const g of groups.values()) if (g.labIds.has(r.labId)) addTo(g, r);
-  let out = [...groups.values()].filter((g) => !eqf || g.records > 0).map((g) => ({ ...g, labs: g.labs.length, labNames: g.labs.join(", ") }));
+  let out = [...groups.values()].filter((g) => !eqf || g.records > 0).map(({ labIds, ...g }) => ({ ...g, labId: kind === "departments" || labIds.size !== 1 ? null : [...labIds][0], labs: g.labs.length, labNames: g.labs.join(", ") }));
   if (kind === "departments") { const ev = new Map(); for (const e of facts.events) ev.set(e.department, (ev.get(e.department) || 0) + 1); out = out.map((g) => ({ ...g, events: ev.get(g.department) || 0 })); }
   out.sort((a, b) => (kind === "labs" ? a.department.localeCompare(b.department) || a.label.localeCompare(b.label) : kind === "incharges" ? a.label.localeCompare(b.label) : a.label.localeCompare(b.label)));
   const base = kind === "labs"
@@ -160,7 +160,7 @@ function runEvents(facts, req) {
     if (f.from && ym.y < new Date(f.from).getFullYear()) return false;
     if (f.to && ym.y > new Date(f.to).getFullYear()) return false;
     return true;
-  }).map((e) => ({ name: e.name, type: e.type_key, department: e.department || "College level", year: e.academic_year || "", date: e.event_date || "", venue: e.venue || "", status: e.status === "published" ? "Published" : "Draft", files: Number(e.files) || 0 }));
+  }).map((e) => ({ eventId: e.id, name: e.name, type: e.type_key, department: e.department || "College level", year: e.academic_year || "", date: e.event_date || "", venue: e.venue || "", status: e.status === "published" ? "Published" : "Draft", files: Number(e.files) || 0 }));
   if (req.groupBy === "month" || req.groupBy === "year" || req.groupBy === "department") {
     const m = new Map(); const evs = facts.events.filter((e) => rows.some((r) => r.name === e.name));
     for (const e of evs) { const ym = eventYM(e); const k = req.groupBy === "department" ? e.department || "College level" : req.groupBy === "year" ? String(ym.y) : `${ym.y}-${String(ym.m || 1).padStart(2, "0")}`; const g = m.get(k) || { label: k, records: 0, files: 0 }; g.records++; g.files += Number(e.files) || 0; m.set(k, g); }

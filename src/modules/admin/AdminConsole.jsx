@@ -16,7 +16,7 @@ const EMPTY = { college: '', role: 'hod', email: '', name: '', department: '', l
 function Overview({ data }) {
   const t = data.totals
   const stats = [['Colleges', t.colleges, { m: 'colleges' }], ['Accounts', t.users, { m: 'users' }], ['Labs', t.labs, { m: 'labs' }], ['Equipment entries', t.equipment, { m: 'entries' }], ['Awaiting HOD', t.awaiting, { m: 'entries', state: 'awaiting' }], ['Published entries', t.approved, { m: 'entries', state: 'published' }], ['Events', t.events, { m: 'events' }], ['Published events', t.publishedEvents, { m: 'events', state: 'published' }], ['Event files', t.files, { m: 'files' }]]
-  const A = (c, n, params, children = n) => <Count to="/admin/proof" params={{ ...params, college: c?.code }} n={n}>{children}</Count>
+  const A = (c, n, params, children = n) => <Count zero to="/admin/proof" params={{ ...params, college: c?.code }} n={n}>{children}</Count>
   const columns = [
     { key: 'code', label: 'College', render: (c) => <span><b>{c.code}</b><br /><small className="muted">{c.name}</small></span> },
     { key: 'users', label: 'Accounts', render: (c) => <span>{A(c, c.users, { m: 'users' })}{c.disabled ? <small className="muted"> ({A(c, c.disabled, { m: 'users', state: 'disabled' }, `${c.disabled} disabled`)})</small> : ''}</span> },
@@ -28,7 +28,7 @@ function Overview({ data }) {
   ]
   return (
     <>
-      <div className="adm-stats">{stats.map(([l, v, params]) => <Count key={l} to="/admin/proof" params={params} n={v} className="count-block"><div className="adm-stat"><b>{v}</b>{l}</div></Count>)}</div>
+      <div className="adm-stats">{stats.map(([l, v, params]) => <Count zero key={l} to="/admin/proof" params={params} n={v} className="count-block"><div className="adm-stat"><b>{v}</b>{l}</div></Count>)}</div>
       <Table columns={columns} rows={data.colleges} pageSize={12} />
     </>
   )
@@ -179,7 +179,7 @@ function Events() {
     { key: 'name', label: 'Event', render: (e) => <Link to={`/c/${low(e.college)}/event/${e.id}`}><b>{e.name}</b></Link> },
     { key: 'academicYear', label: 'Year' },
     { key: 'status', label: 'Status', render: (e) => <Badge tone={e.status === 'published' ? 'success' : 'warning'}>{e.status === 'published' ? 'Published' : 'Not published'}</Badge> },
-    { key: 'files', label: 'Files', render: (e) => <><Count to="/admin/proof" params={{ m: 'files', college: e.college, event: e.id }} n={e.files}>{e.files}</Count> (<Count to="/admin/proof" params={{ m: 'files', college: e.college, event: e.id, state: 'public' }} n={e.publicFiles}>{e.publicFiles} public</Count>)</> },
+    { key: 'files', label: 'Files', render: (e) => <><Count zero to="/admin/proof" params={{ m: 'files', college: e.college, event: e.id }} n={e.files}>{e.files}</Count> (<Count zero to="/admin/proof" params={{ m: 'files', college: e.college, event: e.id, state: 'public' }} n={e.publicFiles}>{e.publicFiles} public</Count>)</> },
     { key: 'coordinator', label: 'Coordinator', render: (e) => e.coordinator || '—' },
     { key: 'act', label: '', render: (e) => <span className="row adm-act"><Button variant="ghost" size="sm" onClick={() => publish(e)}>{e.status === 'published' ? 'Unpublish' : 'Publish'}</Button>{e.status === 'published' && <Link to={`/events/${e.id}`}>Public page</Link>}</span> },
   ]
@@ -195,7 +195,7 @@ function Labs() {
     { key: 'department', label: 'Department' },
     { key: 'name', label: 'Lab', render: (l) => <Link to={`/c/${low(l.college)}/lab-details/${l.id}`}><b>{l.name}</b></Link> },
     { key: 'coordinator', label: 'Coordinator', render: (l) => l.coordinator || '—' },
-    { key: 'total', label: 'Equipment entries', render: (l) => { const A = (n, state, text) => <Count to="/admin/proof" params={{ m: 'entries', college: l.college, lab: l.id, state }} n={n}>{text}</Count>; return <>{A(l.approved, 'published', `${l.approved} published`)} · {A(l.awaiting, 'awaiting', `${l.awaiting} awaiting`)} · {A(l.total, '', `${l.total} total`)}</> } },
+    { key: 'total', label: 'Equipment entries', render: (l) => { const A = (n, state, text) => <Count zero to="/admin/proof" params={{ m: 'entries', college: l.college, lab: l.id, state }} n={n}>{text}</Count>; return <>{A(l.approved, 'published', `${l.approved} published`)} · {A(l.awaiting, 'awaiting', `${l.awaiting} awaiting`)} · {A(l.total, '', `${l.total} total`)}</> } },
   ]
   return <Table columns={columns} rows={rows} loading={loading} pageSize={15} empty={<EmptyState title="No labs yet">Labs appear when HODs create lab coordinators.</EmptyState>} />
 }

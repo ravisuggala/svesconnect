@@ -8,9 +8,9 @@ import { api } from '../core/api'
 import { oneOrMany, proofUrl } from './proofUrl'
 import './countproof.css'
 
-/** A clickable count. `n` is the number shown: the proof page checks its table against it. A zero is not clickable. */
-export function Count({ to, params, n, children, className = '' }) {
-  if (!Number(n)) return <>{children}</>
+/** A clickable count. `n` is the number shown: the proof page checks its table against it. A zero is not clickable unless `zero` is set. */
+export function Count({ to, params, n, children, className = '', zero = false }) {
+  if (!zero && !Number(n)) return <>{children}</>
   return <Link to={proofUrl(to, params, n)} className={`count-link ${className}`} title="Show how this number is made up" onClick={(e) => e.stopPropagation()}>{children}</Link>
 }
 

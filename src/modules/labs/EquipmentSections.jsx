@@ -30,7 +30,7 @@ export default function EquipmentSections({ sections, data, highValue, files, fi
     const frows = files ? fileRows(kindsOf(s, unclaimed)) : []
     if (!rows.length && !frows.length) return null
     return (
-      <section key={s.key} className="eq-sec">
+      <section key={s.key} id={`sec-${s.key}`} className="eq-sec">
         <h3>{s.title.replace(/ \(all optional\)/, '')}</h3>
         <dl>{rows.map((f) => <div key={f.key} className="eq-row"><dt>{f.label}</dt><dd><Value field={f} value={data[f.key]} /></dd></div>)}{frows}</dl>
       </section>

@@ -119,3 +119,7 @@
 .blk-list { list-style:none; margin:var(--s-2) 0 var(--s-3); padding:0; } .blk-list li { padding:6px 0; border-top:1px dashed var(--c-border); font-size:14px; } .blk-sub { display:block; font-size:13px; } .blk-sub.clamp { display:-webkit-box; }
 @media (prefers-reduced-motion: reduce) { .blk-chev { transition:none; } }
 
+
+/* equipment detail: where it is + jump to a part */
+.eq-where h3 { display:flex; gap:6px; align-items:center; } .eq-jump { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:var(--s-3); }
+.eq-sec[id] { scroll-margin-top:90px; }

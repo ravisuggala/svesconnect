@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Check, Pencil, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Check, MapPin, Pencil, Trash2, X } from 'lucide-react'
 import { Badge, Button, Card, Loader, Modal, useDialog, useToast } from '../../ui'
 import { api } from '../../core/api'
 import { useAuth } from '../../core/auth'
 import EquipmentSections from './EquipmentSections'
-import { STATUS } from './spec'
+import { STATUS, empty, visible } from './spec'
 
 const FLOW = [['draft', 'Filled by coordinator'], ['submitted', 'Reviewed by HOD'], ['approved', 'Approved & published']]
 
@@ -24,7 +24,12 @@ export default function EquipmentView() {
 
   if (error) return <Card><p role="alert" style={{ color: 'var(--c-error)' }}>{error}</p></Card>
   if (!r) return <div style={{ padding: 48, textAlign: 'center' }}><Loader label="Loading…" /></div>
-  const { equipment: e, spec, files, can } = r
+  const { equipment: e, spec, files, can, where = {} } = r
+  const place = [where.building, where.floor && `Floor ${where.floor}`, where.room && `Room ${where.room}`].filter(Boolean).join(', ')
+  const labPage = user.role === 'lab_incharge' ? `/c/${college}/lab` : `/c/${college}/lab-details/${e.labId}/review`
+  const hasSpecs = Array.isArray(e.data.spec_rows) ? e.data.spec_rows.length > 0 : !!e.data.detailed_specifications
+  const jump = (key) => document.getElementById(`sec-${key}`)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
+  const parts = spec.sections.filter((s) => s.fields.some((f) => visible(f, e.data, spec.highValue) && !empty(e.data[f.key])) || (Array.isArray(s.files) && files.some((f) => s.files.includes(f.kind))))
   const order = ['draft', 'submitted', 'approved']
   const at = e.status === 'rejected' ? 0 : order.indexOf(e.status)
 
@@ -36,6 +41,7 @@ export default function EquipmentView() {
 
   return (
     <div className="fade-up" style={{ maxWidth: 900 }}>
+      <button type="button" className="btn btn-ghost btn-sm no-print" style={{ marginBottom: 'var(--s-3)' }} onClick={() => (window.history.state?.idx > 0 ? nav(-1) : nav(labPage))}><ArrowLeft size={14} /> Back</button>
       <div className="row"><Badge tone="primary">{e.department} · {e.labName}</Badge><Badge tone={STATUS[e.status].tone}>{STATUS[e.status].label}</Badge><span className="spacer" />
         {can.edit && <Button as={Link} to={user.role === 'lab_incharge' ? `/c/${college}/lab/equipment/${e.id}/fill` : `/c/${college}/lab-details/equipment/${e.id}/edit`}><Pencil size={14} /> Edit</Button>}
         {can.delete && <Button variant="ghost" onClick={remove}><Trash2 size={14} /> Delete draft</Button>}</div>
@@ -49,6 +55,15 @@ export default function EquipmentView() {
           <p className="muted">Approving is the final approval and publishes it on the public lab page. Or send it back with a note.</p>
           <div className="row"><Button onClick={() => decide('approve')}><Check size={16} /> Approve & publish</Button><Button variant="ghost" onClick={() => setReject({ note: '' })}><X size={16} /> Send back</Button></div>
         </Card>)}
+      <section className="eq-sec eq-where"><h3><MapPin size={16} /> Where this equipment is</h3>
+        <dl>
+          <div className="eq-row"><dt>Lab</dt><dd><Link to={labPage}><b>{e.labName}</b></Link></dd></div>
+          <div className="eq-row"><dt>Department · College</dt><dd>{e.department} · {r.college}</dd></div>
+          <div className="eq-row"><dt>Location</dt><dd>{place || 'Not entered yet (the in-charge can add it in Lab profile)'}</dd></div>
+          <div className="eq-row"><dt>Lab in-charge</dt><dd>{[where.coordinator, where.email, where.phone].filter(Boolean).join(' · ') || '–'}</dd></div>
+        </dl></section>
+      {parts.length > 1 && <nav className="eq-jump no-print" aria-label="Parts of this record">{parts.map((s) => <button key={s.key} type="button" className="chip" onClick={() => jump(s.key)}>{s.title.replace(/ \(all optional\)/, '')}</button>)}</nav>}
+      {!hasSpecs && <p className="helpbox">Main specifications have not been entered for this equipment yet.</p>}
       <EquipmentSections sections={spec.sections} data={e.data} highValue={spec.highValue} files={files} fileKinds={spec.fileKinds} college={college} />
       <Modal size="sm" open={!!reject} title="Send back to the coordinator" onClose={() => setReject(null)}>
         {reject && <><div className="field"><label>What needs to be fixed?</label><textarea className="textarea" rows={4} value={reject.note} onChange={(ev) => setReject({ note: ev.target.value })} /></div>

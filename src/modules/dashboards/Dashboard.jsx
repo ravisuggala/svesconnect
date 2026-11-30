@@ -15,12 +15,26 @@ const COLORS = { working: 'var(--c-accent)', repair: 'var(--c-secondary-brand)',
 
 const cell = (col, v, finance) => (v === undefined || v === null || v === '' ? '–' : col.money ? (finance ? money(v) : '–') : col.num ? fmt(v) : String(v))
 
-/** The same table is used on screen and in the PDF. */
-function ResultTable({ res, finance }) {
+/** Where a result row leads: the equipment, lab, department or event it stands for; a grouped row opens the records it adds up. */
+function rowTarget(res, r, college) {
+  const entity = res.request?.entity
+  if (entity === 'equipment') return r.ids ? { group: r } : r.id ? { to: `/c/${college}/equipment/${r.id}` } : null
+  if (entity === 'labs' || entity === 'incharges') return r.labId ? { to: `/c/${college}/lab-details/${r.labId}/review` } : null
+  if (entity === 'departments') return { to: `/c/${college}/lab-details?dept=${encodeURIComponent(r.label)}` }
+  if (entity === 'hods') return r.department ? { to: `/c/${college}/lab-details?dept=${encodeURIComponent(r.department)}` } : null
+  if (entity === 'events') return r.eventId ? { to: `/c/${college}/event/${r.eventId}` } : null
+  return null
+}
+
+/** The same table is used on screen and in the PDF. With `open`, each row (and its first column) leads to its details. */
+function ResultTable({ res, finance, college, open }) {
   return (
     <div className="tablewrap"><table className="restable">
       <thead><tr>{res.columns.map((c) => <th key={c.key} className={c.num || c.money ? 'r' : ''}>{c.label}</th>)}</tr></thead>
-      <tbody>{res.rows.map((r, i) => <tr key={r.id ?? `${r.label}-${i}`}>{res.columns.map((c) => <td key={c.key} className={c.num || c.money ? 'r' : ''}>{cell(c, r[c.key], finance)}</td>)}</tr>)}
+      <tbody>{res.rows.map((r, i) => {
+        const target = open ? rowTarget(res, r, college) : null
+        return <tr key={r.id ?? `${r.label}-${i}`} className={target ? 'row-link' : ''} onClick={target ? () => { if (!window.getSelection()?.toString()) open(target) } : undefined}>{res.columns.map((c, j) => <td key={c.key} className={c.num || c.money ? 'r' : ''}>{target && j === 0 ? <button type="button" className="row-name" onClick={(ev) => { ev.stopPropagation(); open(target) }}>{cell(c, r[c.key], finance)}</button> : cell(c, r[c.key], finance)}</td>)}</tr>
+      })}
         {!res.rows.length && <tr><td colSpan={res.columns.length} className="muted">Nothing matches. Try removing a filter or choosing another date range.</td></tr>}</tbody>
       {res.rows.length > 1 && res.totals && <tfoot><tr>{res.columns.map((c, i) => <td key={c.key} className={c.num || c.money ? 'r' : ''}>{i === 0 ? <b>Total</b> : res.totals[c.key] !== undefined ? <b>{cell(c, res.totals[c.key], finance)}</b> : ''}</td>)}</tr></tfoot>}
     </table></div>
@@ -61,6 +75,9 @@ function Charts({ d, pick, finance, prove }) {
   )
 }
 
+// The open result is remembered (in memory only, per signed-in person and college) so Back returns to it.
+const lastResult = new Map()
+
 /** Principal / HOD / administrator dashboard: numbers, charts, an ask-anything box, filters and PDF reports. */
 export default function Dashboard() {
   const { college } = useParams()
@@ -72,7 +89,9 @@ export default function Dashboard() {
   const [error, setError] = useState('')
   const [prompt, setPrompt] = useState('')
   const [busy, setBusy] = useState(false)
-  const [res, setRes] = useState(null)
+  const memo = `${user.id}:${college}`
+  const [res, setResState] = useState(() => lastResult.get(memo)?.res || null)
+  const setRes = useCallback((r) => { if (r) lastResult.set(memo, { res: r }); else lastResult.delete(memo); setResState(r) }, [memo])
   const [showFilters, setShowFilters] = useState(false)
   const [finance, setFinance] = useState(true)
   const [form, setForm] = useState({ entity: 'equipment', groupBy: '', department: '', lab: '', type: '', condition: '', status: '', year: '', month: '', from: '', to: '', boughtFrom: '', boughtTo: '', q: '' })
@@ -91,12 +110,24 @@ export default function Dashboard() {
   const runRequest = useCallback(async (request) => {
     setBusy(true)
     try { show(await api(`/c/${college}/insights/query`, { method: 'POST', body: { request, finance } })) } catch (e) { toast(e.message, 'error') } finally { setBusy(false) }
-  }, [college, finance, toast])
+  }, [college, finance, toast]) // eslint-disable-line react-hooks/exhaustive-deps
   const ask = async (text) => {
     const p = (text ?? prompt).trim()
     if (p.length < 2) return toast('Please type what you would like to see.', 'error')
     setPrompt(p); setBusy(true)
     try { show(await api(`/c/${college}/insights/ask`, { method: 'POST', body: { prompt: p, finance } })) } catch (e) { toast(e.message, 'error') } finally { setBusy(false) }
+  }
+  // A result row: go to its page, or (grouped rows) show exactly the records that row adds up.
+  const openRow = async ({ to, group }) => {
+    if (to) return nav(to)
+    setBusy(true)
+    try {
+      const all = await api(`/c/${college}/insights/query`, { method: 'POST', body: { request: { entity: 'equipment', filters: res.request.filters }, finance } })
+      const ids = new Set(group.ids)
+      const rows = all.rows.filter((r) => ids.has(r.id))
+      const totals = Object.fromEntries(Object.keys(all.totals || {}).map((k) => [k, rows.reduce((t, r) => t + (Number(r[k]) || 0), 0)]))
+      show({ ...all, rows, totals, title: `${group.label}: ${rows.length} record${rows.length === 1 ? '' : 's'}`, understood: [...all.understood, group.label], previous: res })
+    } catch (e) { toast(e.message, 'error') } finally { setBusy(false) }
   }
   const applyFilters = (ev) => {
     ev.preventDefault()
@@ -176,7 +207,9 @@ export default function Dashboard() {
           {res.prompt && <p className="muted" style={{ margin: 'var(--s-2) 0' }}>You asked: “{res.prompt}”</p>}
           <div className="chips-row">{res.understood.length ? res.understood.map((u) => <Badge key={u} tone="primary">{u}</Badge>) : <Badge>Everything</Badge>}{res.mode === 'basic' && <Badge>Simple understanding. Check the filters above</Badge>}</div>
           {res.narrative && <p className="narr">{res.narrative}{res.narrativeAi && <small className="muted"> (AI summary)</small>}</p>}
-          <ResultTable res={res} finance={finance} />
+          {res.previous && <p className="no-print"><button type="button" className="row-name" onClick={() => show(res.previous)}>← Back to {res.previous.title}</button></p>}
+          {res.rows.length > 0 && <p className="muted no-print" style={{ fontSize: 13, margin: '0 0 var(--s-2)' }}>Click a row to see its details.</p>}
+          <ResultTable res={res} finance={finance} college={college} open={openRow} />
           {res.truncated && <p className="muted">Showing the first 1000 rows.</p>}
         </Card>)}
 

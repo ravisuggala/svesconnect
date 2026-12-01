@@ -29,6 +29,7 @@ function AiStatus() {
 
 function Chat({ user }) {
   const internal = user && ['principal', 'hod', 'lab_incharge', 'admin', 'college_admin', 'chairman'].includes(user.role)
+  const wholeSociety = user?.role === 'chairman' || user?.role === 'admin'
   const [pubChoice, setPub] = useState(null) // null = follow the default for this user
   const pub = pubChoice ?? !internal
   const KEY = chatKey(user)
@@ -65,9 +66,9 @@ function Chat({ user }) {
     <div className="chat-wrap fade-up">
       {user?.role === 'admin' && <AiStatus />}
       <Card className="chat">
-        <div className="chat-head"><Bot size={22} /><div><b>SVES AI Assistant</b><small>{pub ? 'Answers from published labs and equipment' : 'Answers from your college / department records'}</small></div>
+        <div className="chat-head"><Bot size={22} /><div><b>SVES AI Assistant</b><small>{pub ? 'Answers from published labs and equipment' : wholeSociety ? 'Answers from the records of all colleges' : 'Answers from your college / department records'}</small></div>
           {internal && <span className="spacer" />}
-          {internal && <div className="row" style={{ gap: 6 }}><button className={`chip ${!pub ? 'on' : ''}`} onClick={() => setPub(false)}>Mine</button><button className={`chip ${pub ? 'on' : ''}`} onClick={() => setPub(true)}>All published</button></div>}</div>
+          {internal && <div className="row" style={{ gap: 6 }}><button className={`chip ${!pub ? 'on' : ''}`} onClick={() => setPub(false)}>{wholeSociety ? 'All colleges' : 'Mine'}</button><button className={`chip ${pub ? 'on' : ''}`} onClick={() => setPub(true)}>All published</button></div>}</div>
         <div className="chat-body" aria-live="polite">
           {messages.map((m, i) => (
             <div key={i} className={`bubble ${m.sender} ${m.card ? 'wide' : ''}`} data-last={i === messages.length - 1 ? '' : undefined}>{m.card ? <AnswerCard answer={m.card} /> : m.text}

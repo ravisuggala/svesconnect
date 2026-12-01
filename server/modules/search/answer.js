@@ -36,7 +36,7 @@ const place = (l) => [l.building, l.floor && `Floor ${l.floor}`, l.room && `Room
 async function loadContext(pub) {
   const [colleges] = await pool.query("SELECT id, code, name FROM colleges WHERE is_central = 0 ORDER BY sort_order, id");
   const [labs] = await pool.query(
-    `SELECT l.id, l.college_id, l.department, l.name, l.building, l.floor, l.room, c.code,
+    `SELECT l.id, l.college_id, l.department, l.name, l.building, l.floor, l.room, c.code, c.name AS college_name,
             ${pub ? "COALESCE(NULLIF(l.contact_name, ''), u.name)" : "u.name"} AS incharge, ${pub ? "NULL" : "u.email"} AS incharge_email
        FROM labs l JOIN colleges c ON c.id = l.college_id LEFT JOIN users u ON u.id = l.incharge_user_id
       ${pub ? "WHERE EXISTS (SELECT 1 FROM equipment e WHERE e.lab_id = l.id AND e.pub_data IS NOT NULL)" : ""}
@@ -71,7 +71,7 @@ async function loadRecords(scope, context) {
     const fam = familyOf(key, r.template_key);
     const shownData = visibleData(r.template_key, raw, pub);
     return { id: r.id, name, key, templateKey: r.template_key, type: findTemplate(r.template_key)?.label || "Other", status: r.status, published: !!r.published,
-      labId: lab.id, lab: lab.name, department: lab.department, collegeId: lab.college_id, code: lab.code, incharge: lab.incharge || "",
+      labId: lab.id, lab: lab.name, department: lab.department, collegeId: lab.college_id, code: lab.code, college: lab.college_name, incharge: lab.incharge || "",
       // older records keep the location and a contact person on the equipment itself
       location: place(lab) || place(shownData) || String(shownData.location_facility || ""), contact: String(shownData.contact_name || ""),
       units, ...conditionOf(raw, units), fam: fam?.key || null, famName: fam?.label || null, subtype: fam?.subtype || null,
@@ -165,7 +165,9 @@ function card(r, scope, q) {
     link: { label: "View full details", to: eqUrl(r, scope) },
   };
 }
-const entryColumns = (extra = []) => [C("name", "Equipment", { link: true }), C("lab", "Lab"), C("department", "Department"), N("units", "Units"), ...extra];
+// A College column belongs in every list that is not limited to one college (a person of one college never needs it).
+const acrossColleges = (scope, at) => scope.mode !== "college" && at.codes.length !== 1 && at.labs.length !== 1;
+const entryColumns = (scope, at, extra = []) => [C("name", "Equipment", { link: true }), ...(acrossColleges(scope, at) ? [C("code", "College")] : []), C("lab", "Lab"), C("department", "Department"), N("units", "Units"), ...extra];
 const entryRow = (r, scope) => ({ name: r.name, lab: r.lab, department: r.department, code: r.code, units: r.units, working: r.working, repair: r.repair, notInUse: r.notInUse, location: r.location, to: eqUrl(r, scope) });
 
 // ---------- where we are looking ----------
@@ -216,7 +218,7 @@ function costAnswer(q, scope, at, list, label) {
 
   if (label) {
     const rows = [...list].sort((a, b) => b.cost - a.cost).map((r) => ({ ...entryRow(r, scope), total: r.cost || null, each: r.price?.each ?? null }));
-    out.tables.push(table(entryColumns([M("total", "Total cost"), M("each", "Price of one unit", { noTotal: true })]), rows, { title: "How it adds up", total: true }));
+    out.tables.push(table(entryColumns(scope, at, [M("total", "Total cost"), M("each", "Price of one unit", { noTotal: true })]), rows, { title: "How it adds up", total: true }));
   } else if (priced.length || list.length > 1) {
     const codes = new Set(list.map((r) => r.code));
     const level = codes.size > 1 ? "code" : at.labs.length === 1 || scope.labId ? "entry" : at.department ? "lab" : "department";
@@ -261,7 +263,7 @@ function priceRankAnswer(q, scope, at, list, label) {
   const first = priced[0];
   return { type: "cost", title, summary: `${first.name} in ${labName(first.lab)} (${first.department}, ${first.code}) is the ${cheap ? "cheapest" : "costliest"}: ${rupees(first.price.each)} for one unit.`,
     headline: { label: "Price of one unit", value: rupees(first.price.each) },
-    tables: [table([...entryColumns([]).slice(0, 3), C("code", "College"), N("units", "Units"), M("each", "Price of one unit", { noTotal: true }), M("total", "Total cost", { noTotal: true })], rows)],
+    tables: [table(entryColumns(scope, at, [M("each", "Price of one unit", { noTotal: true }), M("total", "Total cost", { noTotal: true })]), rows)],
     notes: [...at.notes, "Price of one unit = total cost ÷ number of units.", ...(list.length > priced.length ? [`${plural(list.length - priced.length, "entry")} without a cost ${list.length - priced.length === 1 ? "is" : "are"} not compared.`] : [])] };
 }
 
@@ -274,11 +276,16 @@ function conditionAnswer(q, scope, at, list, label) {
   const name = { repair: "Needing repair", not_in_use: "Not in use", not_working: "Not working", working: "Working", all: "Condition" }[want];
   const n = sum(found, count);
   const summary = want === "all" ? `Of ${plural(total, "unit")} of ${what}: ${working} working, ${repair} need repair, ${unused} not in use${unknown ? `, ${unknown} with no condition recorded` : ""}.`
-    : n ? `${n} of ${plural(total, "unit")} of ${what} ${n === 1 ? "is" : "are"} ${{ repair: "needing repair", not_in_use: "not in use", not_working: `not working (${repair} need repair, ${unused} not in use)`, working: "working" }[want]}.`
+    : n ? `${n} of ${plural(total, "unit")}${what === "equipment" ? "" : ` of ${what}`} ${{ repair: n === 1 ? "needs repair" : "need repair", not_in_use: `${n === 1 ? "is" : "are"} not in use`, not_working: `${n === 1 ? "is" : "are"} not working (${repair} need repair, ${unused} not in use)`, working: `${n === 1 ? "is" : "are"} working` }[want]}.`
       : `No units of ${what} are recorded as ${name.toLowerCase()} (${plural(total, "unit")} checked).`;
   const shown = want === "all" ? list.filter((r) => r.repair + r.notInUse > 0) : found;
-  return { type: "condition", title: `${name} · ${label ? `${label} · ` : ""}${at.where}`, summary, headline: want === "all" ? null : { label: `${name} units`, value: String(n) },
-    tables: shown.length ? [table(entryColumns([N("working", "Working"), N("repair", "Need repair"), N("notInUse", "Not in use")]), shown.map((r) => entryRow(r, scope)), { title: want === "all" ? "Entries with a problem" : "Entries", total: true })] : [],
+  const colleges = groupBy(shown, (r) => r.code, (r) => ({ group: r.college, code: r.code, entries: 0, repair: 0, notInUse: 0, working: 0, to: scope.role === "chairman" ? `/chairman/college/${r.code}` : scope.mode === "public" ? `/explore/c/${lc(r.code)}` : `/c/${lc(r.code)}/dashboard` }),
+    (g, r) => { g.entries++; g.repair += r.repair; g.notInUse += r.notInUse; g.working += r.working; }).sort((a, b) => b.repair + b.notInUse - (a.repair + a.notInUse) || a.group.localeCompare(b.group));
+  const wanted = { repair: [N("repair", "Units needing repair")], not_in_use: [N("notInUse", "Units not in use")], not_working: [N("repair", "Need repair"), N("notInUse", "Not in use")], all: [N("repair", "Need repair"), N("notInUse", "Not in use")], working: [N("working", "Working units")] }[want];
+  const byCollege = acrossColleges(scope, at) && colleges.length ? [table([C("group", "College", { link: true }), N("entries", "Entries"), ...wanted], colleges, { title: "College by college", total: true })] : [];
+  const named = byCollege.length ? ` Colleges: ${colleges.map((c) => `${c.code} (${sum(wanted, (w) => c[w.key])})`).join(", ")}.` : "";
+  return { type: "condition", title: `${name} · ${label ? `${label} · ` : ""}${at.where}`, summary: `${summary}${named}`, headline: want === "all" ? null : { label: `${name} units`, value: String(n) },
+    tables: shown.length ? [...byCollege, table(entryColumns(scope, at, [N("working", "Working"), N("repair", "Need repair"), N("notInUse", "Not in use")]), shown.map((r) => entryRow(r, scope)), { title: want === "all" ? "Entries with a problem" : "Entries", total: true })] : [],
     notes: [...at.notes, ...(unknown && want !== "all" ? [`${plural(unknown, "unit")} ${unknown === 1 ? "has" : "have"} no condition recorded.`] : [])] };
 }
 
@@ -310,7 +317,7 @@ function countAnswer(q, scope, at, list, label) {
   const labs = new Set(list.map((r) => r.labId)).size;
   return { type: "count", title: `${q.intent === "count" ? `How many ${label || "equipment units"}` : label || "All equipment"} · ${at.where}`, headline: { label: "Units", value: units.toLocaleString("en-IN") },
     summary: `${plural(units, "unit")}${label ? ` of ${label}` : ""}${kindsText(list)} in ${plural(labs, "lab")}, from ${plural(list.length, "entry")}.${unknown === units ? "" : ` ${working} working.`}${collegesText(list)}`,
-    tables: [byPlace(scope, at, list), table(entryColumns(), list.map((r) => entryRow(r, scope)), { title: "Entries counted (names as typed)", total: true })],
+    tables: [byPlace(scope, at, list), table(entryColumns(scope, at), list.map((r) => entryRow(r, scope)), { title: "Entries counted (names as typed)", total: true })],
     notes: [...at.notes, ...pendingNote(scope, list), ...(unknown ? [`${plural(unknown, "unit")} ${unknown === 1 ? "has" : "have"} no condition recorded.`] : [])] };
 }
 
@@ -364,7 +371,7 @@ function specAnswer(q, scope, at, match) {
   if (list.length <= 3) return { type: "details", title: `${match.label} · ${at.where}`, summary: list.length === 1 ? `${list[0].name}: ${plural(list[0].units, "unit")} in ${labName(list[0].lab)}, ${list[0].department}, ${list[0].code}.` : `${plural(list.length, "entry")} found for ${match.label}.`, cards: list.map((r) => card(r, scope, q)), notes };
   const rows = list.map((r) => ({ ...entryRow(r, scope), main: specParts(r).main.slice(0, 4).map(([k, v]) => `${k}: ${v}`).join("; ").slice(0, 220) || "Not entered" }));
   return { type: "details", title: `${match.label} · ${at.where}`, summary: `${plural(list.length, "entry")} (${plural(sum(list, (r) => r.units), "unit")}) found for ${match.label}. Open one, or add a lab or department to your question, to see its full specifications.`,
-    tables: [table(entryColumns([C("main", "Main specifications")]), rows)], notes };
+    tables: [table(entryColumns(scope, at, [C("main", "Main specifications")]), rows)], notes };
 }
 
 function labAnswer(scope, at, lab, list) {

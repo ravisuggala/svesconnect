@@ -9,8 +9,9 @@ import './admin.css'
 import { Count } from '../../ui/CountProof'
 
 // Administrator console: every college, user, lab, event and document in one place.
-const ROLE_OPTIONS = ['principal', 'hod', 'lab_incharge', 'event_coordinator', 'event_member', 'college_admin', 'admin']
+const ROLE_OPTIONS = ['principal', 'hod', 'lab_incharge', 'event_coordinator', 'event_member', 'college_admin', 'chairman', 'admin']
 const low = (c) => String(c).toLowerCase()
+const CENTRAL_ROLES = ['admin', 'chairman'] // accounts of the central office
 const EMPTY = { college: '', role: 'hod', email: '', name: '', department: '', labName: '', eventId: '', password: '' }
 
 function Overview({ data }) {
@@ -54,7 +55,7 @@ function PublicLinks({ code }) {
 function Users({ colleges, scoped, ownCode }) {
   const toast = useToast()
   const dialog = useDialog()
-  const roleOptions = scoped ? ROLE_OPTIONS.filter((r) => r !== 'admin') : ROLE_OPTIONS
+  const roleOptions = scoped ? ROLE_OPTIONS.filter((r) => !CENTRAL_ROLES.includes(r)) : ROLE_OPTIONS
   const [filter, setFilter] = useState({ college: '', role: '', status: '', q: '' })
   const [q, setQ] = useState('')
   const [users, setUsers] = useState([])
@@ -83,7 +84,7 @@ function Users({ colleges, scoped, ownCode }) {
   const create = async (ev) => {
     ev.preventDefault(); setBusy(true); setErrors({})
     try {
-      const body = { ...form, college: scoped ? ownCode : form.role === 'admin' ? 'CENTRAL' : form.college }
+      const body = { ...form, college: scoped ? ownCode : CENTRAL_ROLES.includes(form.role) ? 'CENTRAL' : form.college }
       const r = await api('/admin/users', { method: 'POST', body })
       setOpen(false); setForm({ ...EMPTY, college: ownCode || '' }); setCreds({ email: r.user.email, password: r.initialPassword, college: r.user.collegeName }); load()
     } catch (err) { setErrors(err.fields || { form: err.message }) } finally { setBusy(false) }
@@ -103,7 +104,7 @@ function Users({ colleges, scoped, ownCode }) {
   const columns = [
     { key: 'email', label: 'Account', render: (u) => <span><b>{u.name}</b><br /><small className="muted">{u.email}</small></span> },
     { key: 'college', label: 'College', render: (u) => u.college || '—' },
-    { key: 'role', label: 'Role', render: (u) => <Badge tone={u.role === 'admin' || u.role === 'college_admin' ? 'primary' : ''}>{ROLE_LABEL[u.role] || u.role}</Badge> },
+    { key: 'role', label: 'Role', render: (u) => <Badge tone={u.role === 'admin' || u.role === 'chairman' || u.role === 'college_admin' ? 'primary' : ''}>{ROLE_LABEL[u.role] || u.role}</Badge> },
     { key: 'where', label: 'Department / lab / event', render: where },
     { key: 'status', label: 'Status', render: (u) => <Badge tone={u.status === 'active' ? 'success' : 'error'}>{u.status === 'active' ? 'Active' : 'Disabled'}</Badge> },
     { key: 'act', label: 'Actions', render: (u) => (
@@ -129,14 +130,17 @@ function Users({ colleges, scoped, ownCode }) {
 
       <Modal open={open} title="New account" onClose={() => setOpen(false)}>
         <form onSubmit={create} noValidate>
-          <Select label="Type of user" value={form.role} onChange={(e) => setForm({ ...EMPTY, role: e.target.value, college: scoped ? ownCode : e.target.value === 'admin' ? 'CENTRAL' : form.college })} options={roleOptions.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} error={errors.role} />
-          {!scoped && form.role !== 'admin' && <Select label="College" value={form.college} onChange={(e) => setForm({ ...form, college: e.target.value, eventId: '' })} options={collegeOpts(false)} error={errors.college} />}
+          <Select label="Type of user" value={form.role} onChange={(e) => setForm({ ...EMPTY, role: e.target.value, college: scoped ? ownCode : CENTRAL_ROLES.includes(e.target.value) ? 'CENTRAL' : form.college })} options={roleOptions.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} error={errors.role} />
+          {!scoped && !CENTRAL_ROLES.includes(form.role) && <Select label="College" value={form.college} onChange={(e) => setForm({ ...form, college: e.target.value, eventId: '' })} options={collegeOpts(false)} error={errors.college} />}
           <Input label="Email" type="email" value={form.email} onChange={set('email')} error={errors.email} />
           <Input label="Name (optional)" value={form.name} onChange={set('name')} />
           {['hod', 'lab_incharge'].includes(form.role) && <Input label="Department" value={form.department} onChange={set('department')} error={errors.department} />}
           {form.role === 'lab_incharge' && <Input label="Lab name" value={form.labName} onChange={set('labName')} error={errors.labName} />}
           {['event_coordinator', 'event_member'].includes(form.role) && <Select label="Event" value={form.eventId} onChange={set('eventId')} options={eventOpts} error={errors.eventId} hint="Create events from the college's Events page." />}
-          <Input label="Password (optional)" value={form.password} onChange={set('password')} error={errors.password} hint="Leave blank for the default password." />
+          {form.role === 'chairman'
+            ? <Input label="Password" value={form.password} onChange={set('password')} error={errors.password} hint="A new password of the Chairman’s own (not the default), at least 8 characters. They must change it at first sign-in." />
+            : <Input label="Password (optional)" value={form.password} onChange={set('password')} error={errors.password} hint="Leave blank for the default password." />}
+          {form.role === 'chairman' && <p className="helpbox">The Chairman sees every college, including costs, documents and staff details, and can change nothing.</p>}
           {errors.form && <p role="alert" style={{ color: 'var(--c-error)' }}>{errors.form}</p>}
           <div className="row" style={{ justifyContent: 'flex-end' }}><Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button><Button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</Button></div>
         </form>
@@ -217,6 +221,7 @@ export default function AdminConsole() {
       <p className="muted" style={{ marginTop: 0 }}>{scoped
         ? 'Everything in your college: accounts and passwords (Principal, HODs, lab coordinators, event coordinators), labs and equipment, events and their documents, and the public pages. Open the dashboard, labs or events to work inside the college with full administrator rights.'
         : 'Everything across all SVES colleges: accounts and credentials, labs and equipment, events and their documents. Open any college to work inside it exactly as its Principal would; you can approve equipment and manage events.'}</p>
+      {!scoped && <p><Link to="/chairman">Open the Chairman’s view (all colleges together) →</Link></p>}
       <div className="ev-tabs">{tabs.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab === 'overview' && (summary ? <><Overview data={summary} />{scoped && <PublicLinks code={low(own)} />}</> : <Card>Loading…</Card>)}
       {tab === 'users' && <Users colleges={central} scoped={scoped} ownCode={scoped ? own : ''} />}

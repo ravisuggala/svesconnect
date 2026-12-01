@@ -130,7 +130,7 @@ export function Sidebar({ groups, open, onNavigate }) {
     <aside className={cx('sidebar', open && 'open')} onClick={onNavigate}>
       {groups.map((g) => (
         <div key={g.title}><h4>{g.title}</h4>
-          {g.items.map((i) => <NavLink key={i.to} to={i.to}><i.icon size={18} />{i.label}</NavLink>)}</div>
+          {g.items.map((i) => <NavLink key={i.to} to={i.to} end={i.end}><i.icon size={18} />{i.label}</NavLink>)}</div>
       ))}
     </aside>
   )

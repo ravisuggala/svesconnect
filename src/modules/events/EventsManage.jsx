@@ -48,9 +48,9 @@ export default function EventsManage() {
   return (
     <div className="fade-up">
       <div className="row"><h2 style={{ margin: 0 }}>Events & projects</h2><span className="spacer" />
-        <Button onClick={() => setOpen(true)}><Plus size={16} /> New event</Button></div>
-      <p className="muted" style={{ margin: 'var(--s-3) 0 var(--s-4)' }}>Create an event, assign its coordinator, and publish it when its record is ready. The coordinator signs in with the same login page and lands on this event&apos;s workspace.</p>
-      <Table columns={columns} rows={events} loading={loading} empty={<EmptyState title="No events yet" icon={CalendarDays}>Use “New event” to create the first one (BAJA, a workshop, a fest, a project ...).</EmptyState>} />
+        {user.role !== 'chairman' && <Button onClick={() => setOpen(true)}><Plus size={16} /> New event</Button>}</div>
+      <p className="muted" style={{ margin: 'var(--s-3) 0 var(--s-4)' }}>{user.role === 'chairman' ? 'Every event and project of the college. Open one to view and download its files.' : <>Create an event, assign its coordinator, and publish it when its record is ready. The coordinator signs in with the same login page and lands on this event&apos;s workspace.</>}</p>
+      <Table columns={columns} rows={events} loading={loading} empty={<EmptyState title="No events yet" icon={CalendarDays}>{user.role === 'chairman' ? 'No events have been recorded yet.' : 'Use “New event” to create the first one (BAJA, a workshop, a fest, a project ...).'}</EmptyState>} />
 
       <Modal open={open} title="New event" onClose={() => setOpen(false)}>
         <form onSubmit={create} noValidate>

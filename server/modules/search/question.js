@@ -105,7 +105,7 @@ function intentOf(t) {
   if (/\b(how many|count|number of|no of|quantity|qty|total (number|no|units?|quantity))\b/.test(t)) return "count";
   if (CONDITION_WORDS.test(t)) return "condition";
   if (/\b(specs?|specifications?|configurations?|config|details?|features?|information|info)\b/.test(t)) return "spec";
-  if (/\b(where|location|located|which labs?|what labs?|in which|labs? (have|has|with|having)|available)\b/.test(t)) return "where";
+  if (/\b(where|location|located|which colleges?|what colleges?|which labs?|what labs?|in which|labs? (have|has|with|having)|available)\b/.test(t)) return "where";
   return null;
 }
 

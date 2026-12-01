@@ -20,7 +20,7 @@ router.use((req, res, next) => { req.scopeCollege = req.user.role === "college_a
 const emailOk = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 const t = (v, m) => String(v ?? "").trim().slice(0, m);
 const n = (v) => Number(v) || 0;
-const ROLES = ["admin", "college_admin", "principal", "hod", "lab_incharge", "event_coordinator", "event_member"];
+const ROLES = ["admin", "chairman", "college_admin", "principal", "hod", "lab_incharge", "event_coordinator", "event_member"];
 const USER_SQL = `SELECT u.id, u.name, u.email, u.role, u.department, u.status, u.must_change_password AS mustChangePassword, u.created_at AS createdAt,
     c.code AS college, c.name AS collegeName, l.name AS labName, u.lab_id AS labId, u.event_id AS eventId, e.name AS eventName
   FROM users u LEFT JOIN colleges c ON c.id = u.college_id LEFT JOIN labs l ON l.id = u.lab_id LEFT JOIN events e ON e.id = u.event_id`;
@@ -75,7 +75,7 @@ router.get("/users", async (req, res) => {
   if (ROLES.includes(req.query.role)) { where.push("u.role = ?"); params.push(req.query.role); }
   if (["active", "disabled"].includes(req.query.status)) { where.push("u.status = ?"); params.push(req.query.status); }
   if (req.query.q) { where.push("(u.email LIKE ? OR u.name LIKE ? OR u.department LIKE ?)"); const q = `%${String(req.query.q).trim()}%`; params.push(q, q, q); }
-  const [rows] = await pool.query(`${USER_SQL}${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY c.sort_order, FIELD(u.role,'admin','college_admin','principal','hod','lab_incharge','event_coordinator','event_member'), u.department, u.email LIMIT 1000`, params);
+  const [rows] = await pool.query(`${USER_SQL}${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY c.sort_order, FIELD(u.role,'admin','chairman','college_admin','principal','hod','lab_incharge','event_coordinator','event_member'), u.department, u.email LIMIT 1000`, params);
   res.json({ users: rows });
 });
 
@@ -88,12 +88,14 @@ router.post("/users", async (req, res) => {
   if (!emailOk(email)) fields.email = "Enter a valid email address.";
   const [[college]] = req.scopeCollege ? await pool.query("SELECT * FROM colleges WHERE id = ?", [req.scopeCollege]) : await pool.query("SELECT * FROM colleges WHERE code = ?", [String(b.college || "").toUpperCase()]);
   if (!college) fields.college = "Choose the college.";
-  if (req.scopeCollege && role === "admin") fields.role = "Only the central administrator can create central administrators.";
+  const central = role === "admin" || role === "chairman"; // accounts of the central office
+  if (req.scopeCollege && central) fields.role = "Only the central administrator can create central office accounts.";
   const password = t(b.password, 100) || defaultPassword();
   if (password.length < 8) fields.password = "Use at least 8 characters.";
+  else if (role === "chairman" && password === defaultPassword()) fields.password = "Give the Chairman a new password of their own, not the default one.";
   let department = t(b.department, 120) || null, labName = t(b.labName, 160) || null, event = null;
-  if (role === "admin" && college && !college.is_central) fields.college = "Administrators belong to the central office.";
-  if (role && role !== "admin" && college?.is_central) fields.college = "Choose a college, not the central office.";
+  if (central && college && !college.is_central) fields.college = "This account belongs to the central office.";
+  if (role && !central && college?.is_central) fields.college = "Choose a college, not the central office.";
   if (role === "hod" && !department) fields.department = "Enter the department.";
   if (role === "lab_incharge") { if (!department) fields.department = "Enter the department."; if (!labName) fields.labName = "Enter the lab name."; }
   if (role === "event_coordinator" || role === "event_member") {
@@ -106,10 +108,10 @@ router.post("/users", async (req, res) => {
     if (dup.length) fields.email = "That email already has an account in this college.";
   }
   if (Object.keys(fields).length) return res.status(400).json({ error: "Please correct the highlighted fields.", fields });
-  const name = t(b.name, 120) || { admin: "Administrator", college_admin: `${college.code} Administrator`, principal: `Principal, ${college.code}`, hod: `HOD, ${department}`, lab_incharge: `${labName} Coordinator`, event_coordinator: `${event?.name} Coordinator`, event_member: email.split("@")[0] }[role];
+  const name = t(b.name, 120) || { admin: "Administrator", chairman: "Chairman, SVES", college_admin: `${college.code} Administrator`, principal: `Principal, ${college.code}`, hod: `HOD, ${department}`, lab_incharge: `${labName} Coordinator`, event_coordinator: `${event?.name} Coordinator`, event_member: email.split("@")[0] }[role];
   const [ins] = await pool.query(
     "INSERT INTO users (college_id, name, email, password_hash, role, department, lab_name, event_id, created_by, must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?)",
-    [college.id, name, email, hashPassword(password), role, department, role === "lab_incharge" ? labName : null, event ? event.id : null, req.user.id, role === "college_admin" ? 1 : 0]);
+    [college.id, name, email, hashPassword(password), role, department, role === "lab_incharge" ? labName : null, event ? event.id : null, req.user.id, role === "college_admin" || role === "chairman" ? 1 : 0]);
   if (role === "lab_incharge") {
     await pool.query("INSERT IGNORE INTO labs (college_id, department, name, incharge_user_id) VALUES (?,?,?,?)", [college.id, department, labName, ins.insertId]);
     await pool.query("UPDATE labs SET incharge_user_id = ? WHERE college_id = ? AND department = ? AND name = ? AND incharge_user_id IS NULL", [ins.insertId, college.id, department, labName]);
@@ -131,6 +133,7 @@ router.patch("/users/:id", async (req, res) => {
   if (!u) return res.status(404).json({ error: "Account not found." });
   const { action } = req.body || {};
   const self = u.id === req.user.id;
+  if ((action === "reset" || action === "unlock") && u.role === "chairman") return res.status(400).json({ error: "The Chairman login never goes back to the default password. Use “Set a password” (and “Enable” if it is disabled)." });
   if (action === "reset" || action === "unlock") {
     // unlock = make the account usable again: enable it, back to the default password
     await pool.query("UPDATE users SET password_hash = ?, must_change_password = 0, status = 'active' WHERE id = ?", [hashPassword(defaultPassword()), u.id]);
@@ -139,7 +142,8 @@ router.patch("/users/:id", async (req, res) => {
   if (action === "setPassword") {
     const pw = String(req.body.password || "");
     if (pw.length < 8) return res.status(400).json({ error: "Use at least 8 characters.", fields: { password: "Use at least 8 characters." } });
-    await pool.query("UPDATE users SET password_hash = ?, must_change_password = ? WHERE id = ?", [hashPassword(pw), 0, u.id]);
+    if (u.role === "chairman" && pw === defaultPassword()) return res.status(400).json({ error: "Do not use the default password for the Chairman.", fields: { password: "Do not use the default password for the Chairman." } });
+    await pool.query("UPDATE users SET password_hash = ?, must_change_password = ? WHERE id = ?", [hashPassword(pw), u.role === "chairman" ? 1 : 0, u.id]);
     return res.json({ ok: true, initialPassword: pw });
   }
   if (action === "disable" || action === "enable") {

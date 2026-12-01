@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link, Outlet } from 'react-router-dom'
-import { Bot, CalendarDays, FlaskConical, Globe, Home, KeyRound, LayoutDashboard, LayoutGrid, LogIn, LogOut, ShieldCheck, Users } from 'lucide-react'
+import { Link, Outlet, useLocation } from 'react-router-dom'
+import { BarChart3, Bot, Building2, CalendarDays, FlaskConical, Globe, Home, KeyRound, LayoutDashboard, LayoutGrid, LogIn, LogOut, Search, ShieldCheck, Users, Wrench } from 'lucide-react'
 import { Button, Navbar, Sidebar } from '../ui'
 import { useAuth } from '../core/auth'
 import { MODULES } from '../core/modules'
@@ -11,7 +11,7 @@ function UserArea({ workspace }) {
   const { user, logout } = useAuth()
   return user ? (
     <span className="row" style={{ gap: 8, marginLeft: 8 }}>
-      <span className="muted" style={{ fontSize: 13 }}>{user.name} · {ROLE_LABEL[user.role] || user.role}{user.role !== 'admin' && user.college ? ` · ${user.college.code}` : ''}</span>
+      <span className="muted" style={{ fontSize: 13 }}>{user.name} · {ROLE_LABEL[user.role] || user.role}{user.role !== 'admin' && user.role !== 'chairman' && user.college ? ` · ${user.college.code}` : ''}</span>
       {workspace && <Button as={Link} to={homePath(user)} size="sm"><LayoutDashboard size={14} /> My workspace</Button>}
       <Button variant="ghost" size="sm" onClick={logout}><LogOut size={14} /> Sign out</Button>
     </span>
@@ -49,7 +49,15 @@ export function PortalLayout() {
     event_coordinator: [{ to: `/c/${c}/event/${user.eventId}`, label: 'My event', icon: CalendarDays }],
     event_member: [{ to: `/c/${c}/event/${user.eventId}`, label: 'My event', icon: CalendarDays }],
   }[user.role] || []
-  const groups = [
+  // The Chairman has their own menu, plus the pages of whichever college is open.
+  const { pathname } = useLocation()
+  const open_ = /^\/c\/([^/]+)/.exec(pathname)?.[1] || /^\/chairman\/college\/([^/]+)/.exec(pathname)?.[1]
+  const chairman = user?.role === 'chairman' ? [
+    { title: 'Chairman', items: [{ to: '/chairman', label: 'Overview', icon: BarChart3, end: true }, { to: '/chairman/colleges', label: 'Colleges', icon: Building2 }, { to: '/chairman/equipment', label: 'Equipment', icon: Wrench }, { to: '/chairman/labs', label: 'Labs', icon: FlaskConical }, { to: '/chairman/events', label: 'Events', icon: CalendarDays }, { to: '/chairman/people', label: 'People', icon: Users }, { to: '/search', label: 'Search', icon: Search }, { to: '/assistant', label: 'AI Assistant', icon: Bot }, { to: '/change-password', label: 'Change password', icon: KeyRound }] },
+    ...(open_ ? [{ title: open_.toUpperCase(), items: [{ to: `/chairman/college/${open_.toUpperCase()}`, label: 'College summary', icon: Building2 }, { to: `/c/${open_.toLowerCase()}/dashboard`, label: 'Dashboard', icon: LayoutDashboard }, { to: `/c/${open_.toLowerCase()}/lab-details`, label: 'Labs & equipment', icon: FlaskConical }, { to: `/c/${open_.toLowerCase()}/events`, label: 'Events & projects', icon: CalendarDays }, { to: `/explore/c/${open_.toLowerCase()}`, label: 'Public college page', icon: Globe }] }] : []),
+    { title: 'Portal', items: [{ to: '/', label: 'Public home', icon: Home }] },
+  ] : null
+  const groups = chairman || [
     ...(mine.length ? [{ title: user.college.code, items: [...mine, { to: '/change-password', label: 'Change password', icon: KeyRound }] }] : []),
     { title: 'Portal', items: [{ to: '/portal', label: 'Overview', icon: LayoutGrid }, { to: '/', label: 'Public home', icon: Home }] },
     { title: 'Modules', items: [...MODULES.filter((m) => !m.roles || m.roles.includes(user?.role)).map((m) => ({ to: m.path, label: m.label, icon: m.icon })), { to: '/assistant', label: 'AI Assistant', icon: Bot }] },

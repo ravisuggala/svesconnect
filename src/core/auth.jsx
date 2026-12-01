@@ -60,6 +60,6 @@ export function CollegeGuard() {
   if (!ready) return <Wait />
   if (!user) return <Navigate to="/login" state={{ from: loc.pathname }} replace />
   if (user.mustChangePassword) return <Navigate to="/change-password" replace />
-  if (user.role !== 'admin' && user.college.code.toLowerCase() !== college.toLowerCase()) return <Navigate to={homePath(user)} replace />
+  if (user.role !== 'admin' && user.role !== 'chairman' && user.college.code.toLowerCase() !== college.toLowerCase()) return <Navigate to={homePath(user)} replace /> // the Chairman may open every college (view only)
   return <Outlet />
 }

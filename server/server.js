@@ -26,6 +26,7 @@ const dashboards = require("./modules/dashboards/routes");
 app.use("/api/auth", require("./modules/auth/routes"));
 app.use("/api/colleges", org.publicRouter);
 app.use("/api/admin", require("./modules/admin/routes").router);
+app.use("/api/chairman", require("./modules/chairman/routes").router);
 app.use("/api/c/:college", org.collegeRouter);
 app.use("/api/c/:college", labs.collegeRouter);
 app.use("/api/c/:college", events.collegeRouter);

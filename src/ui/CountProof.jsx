@@ -16,7 +16,7 @@ export function Count({ to, params, n, children, className = '', zero = false })
 
 const show = (c, v) => (v === undefined || v === null || v === '' ? '–' : c.money ? money(v) : c.num ? fmt(v) : String(v))
 
-/** kind: 'public' | 'college' | 'admin' decides which data the signed-in (or public) viewer gets. */
+/** kind: 'public' | 'college' | 'admin' | 'chairman' decides which data the signed-in (or public) viewer gets. */
 export function ProofPage({ kind }) {
   const { college } = useParams()
   const [params] = useSearchParams()
@@ -25,7 +25,7 @@ export function ProofPage({ kind }) {
   const query = new URLSearchParams(params)
   const expected = query.get('n')
   query.delete('n')
-  const path = `${kind === 'public' ? '/public/proof' : kind === 'admin' ? '/admin/proof' : `/c/${college}/proof`}?${query}`
+  const path = `${kind === 'public' ? '/public/proof' : kind === 'admin' ? '/admin/proof' : kind === 'chairman' ? '/chairman/proof' : `/c/${college}/proof`}?${query}`
   useEffect(() => {
     let on = true
     api(path).then((data) => on && setState({ key: path, data, error: '' })).catch((e) => on && setState({ key: path, data: null, error: e.message }))

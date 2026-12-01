@@ -13,7 +13,7 @@ async function scopeFor(req, wantPublic) {
   const [[u]] = await pool.query("SELECT u.id, u.role, u.college_id, u.department, u.lab_id, u.must_change_password, c.code, c.name AS college FROM users u JOIN colleges c ON c.id = u.college_id WHERE u.id = ? AND u.status = 'active'", [req.user.id]);
   if (!u || u.must_change_password) return { ...pub, signedIn: false };
   const role = u.role;
-  if (u.role === "admin") return { mode: "all", role, label: "All SVES colleges (including pending records)" };
+  if (u.role === "admin" || u.role === "chairman") return { mode: "all", role, label: "All SVES colleges (including pending records)" };
   if (u.role === "principal" || u.role === "college_admin") return { mode: "college", role, collegeId: u.college_id, label: `${u.college}, all departments` };
   // An HOD without a department or a coordinator without a lab sees nothing of their own (never the whole college).
   if (u.role === "hod") return { mode: "college", role, collegeId: u.college_id, department: u.department || "__none__", label: `${u.code}, ${u.department || "no"} department` };

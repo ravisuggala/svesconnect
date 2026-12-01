@@ -2,7 +2,7 @@
 const pool = require("../../db/pool");
 const { proofTable, col, num } = require("../../core/proof");
 
-const ROLE = { admin: "Central administrator", college_admin: "College administrator", principal: "Principal", hod: "Head of Department", lab_incharge: "Lab in-charge", event_coordinator: "Event coordinator", event_member: "Event member" };
+const ROLE = { admin: "Central administrator", chairman: "Chairman (view only)", college_admin: "College administrator", principal: "Principal", hod: "Head of Department", lab_incharge: "Lab in-charge", event_coordinator: "Event coordinator", event_member: "Event member" };
 const STATUS = { draft: "Draft", submitted: "Awaiting HOD", rejected: "Sent back", approved: "Published" };
 const low = (c) => String(c).toLowerCase();
 

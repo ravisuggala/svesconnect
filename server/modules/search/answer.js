@@ -84,7 +84,7 @@ const lc = (code) => code.toLowerCase();
 const eqUrl = (r, scope) => (scope.mode === "public" ? `/explore/equipment/${r.id}` : `/c/${lc(r.code)}/equipment/${r.id}`);
 const labUrl = (l, scope) => (scope.mode === "public" ? `/explore/lab/${l.id}` : `/c/${lc(l.code)}/lab-details/${l.id}`);
 const deptUrl = (code, dept, scope) => (scope.mode === "public" ? `/explore/c/${lc(code)}/d/${encodeURIComponent(dept)}` : scope.labId ? null : `/c/${lc(code)}/lab-details?dept=${encodeURIComponent(dept)}`);
-const mayOpenDashboard = (scope) => ["admin", "college_admin", "principal", "hod"].includes(scope.role);
+const mayOpenDashboard = (scope) => ["admin", "chairman", "college_admin", "principal", "hod"].includes(scope.role);
 
 // ---------- which equipment is meant ----------
 const one = (w) => (w.length > 4 && /(ches|shes|sses|xes)$/.test(w) ? w.slice(0, -2) : w.length > 3 && w.endsWith("s") && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : w);
@@ -237,6 +237,7 @@ function costAnswer(q, scope, at, list, label) {
   const doubtful = priced.filter((r) => needsCostCheck(r.price)).length;
   if (doubtful) out.notes.push(`Please check ${plural(doubtful, "entry")}: the cost is very low for the number of units, so the price of one unit may have been typed as the total.`);
 
+  if (scope.role === "chairman") out.links.push({ label: "Open the Chairman dashboard", to: "/chairman" });
   const code = new Set(list.map((r) => r.code)).size === 1 ? list[0].code : null;
   if (code && mayOpenDashboard(scope)) {
     if (!label && priced.length && at.labs.length <= 1) {
@@ -258,9 +259,9 @@ function priceRankAnswer(q, scope, at, list, label) {
   if (!priced.length) return { type: "cost", title, summary: `No cost has been entered for ${label || "equipment"} in ${at.where}, so I cannot compare prices.`, notes: at.notes };
   const rows = priced.slice(0, q.top || 10).map((r) => ({ ...entryRow(r, scope), each: r.price.each, total: r.cost }));
   const first = priced[0];
-  return { type: "cost", title, summary: `${first.name} in ${labName(first.lab)} (${first.department}) is the ${cheap ? "cheapest" : "costliest"}: ${rupees(first.price.each)} for one unit.`,
+  return { type: "cost", title, summary: `${first.name} in ${labName(first.lab)} (${first.department}, ${first.code}) is the ${cheap ? "cheapest" : "costliest"}: ${rupees(first.price.each)} for one unit.`,
     headline: { label: "Price of one unit", value: rupees(first.price.each) },
-    tables: [table(entryColumns([M("each", "Price of one unit", { noTotal: true }), M("total", "Total cost", { noTotal: true })]), rows)],
+    tables: [table([...entryColumns([]).slice(0, 3), C("code", "College"), N("units", "Units"), M("each", "Price of one unit", { noTotal: true }), M("total", "Total cost", { noTotal: true })], rows)],
     notes: [...at.notes, "Price of one unit = total cost ÷ number of units.", ...(list.length > priced.length ? [`${plural(list.length - priced.length, "entry")} without a cost ${list.length - priced.length === 1 ? "is" : "are"} not compared.`] : [])] };
 }
 
@@ -298,11 +299,17 @@ const pendingNote = (scope, list) => {
   return n ? [`Includes ${plural(n, "entry")} not yet approved by the HOD.`] : [];
 };
 
+/** " Colleges: VWU (8 units), VIT (2 units)." when more than one college is in the answer, so each is named. */
+function collegesText(list) {
+  const c = groupBy(list, (r) => r.code, (r) => ({ code: r.code, units: 0 }), (g, r) => { g.units += r.units; }).sort((a, b) => b.units - a.units);
+  return c.length > 1 ? ` Colleges: ${c.map((x) => `${x.code} (${plural(x.units, "unit")})`).join(", ")}.` : "";
+}
+
 function countAnswer(q, scope, at, list, label) {
   const units = sum(list, (r) => r.units), unknown = sum(list, (r) => r.unknown), working = sum(list, (r) => r.working);
   const labs = new Set(list.map((r) => r.labId)).size;
   return { type: "count", title: `${q.intent === "count" ? `How many ${label || "equipment units"}` : label || "All equipment"} · ${at.where}`, headline: { label: "Units", value: units.toLocaleString("en-IN") },
-    summary: `${plural(units, "unit")}${label ? ` of ${label}` : ""}${kindsText(list)} in ${plural(labs, "lab")}, from ${plural(list.length, "entry")}.${unknown === units ? "" : ` ${working} working.`}`,
+    summary: `${plural(units, "unit")}${label ? ` of ${label}` : ""}${kindsText(list)} in ${plural(labs, "lab")}, from ${plural(list.length, "entry")}.${unknown === units ? "" : ` ${working} working.`}${collegesText(list)}`,
     tables: [byPlace(scope, at, list), table(entryColumns(), list.map((r) => entryRow(r, scope)), { title: "Entries counted (names as typed)", total: true })],
     notes: [...at.notes, ...pendingNote(scope, list), ...(unknown ? [`${plural(unknown, "unit")} ${unknown === 1 ? "has" : "have"} no condition recorded.`] : [])] };
 }
@@ -312,7 +319,7 @@ function whereAnswer(q, scope, at, list, label) {
     (g, r) => { g.units += r.units; g.names.add(r.name); }).map(({ names, ...g }) => ({ ...g, names: [...names].join(", ") })).sort((a, b) => b.units - a.units || a.lab.localeCompare(b.lab));
   const first = rows[0];
   return { type: "where", title: `Where: ${label} · ${at.where}`,
-    summary: rows.length === 1 ? `${label}: ${plural(first.units, "unit")} in ${labName(first.lab)}, ${first.department}, ${first.code}${first.location ? ` (${first.location})` : ""}.` : `${label}: ${plural(sum(rows, (r) => r.units), "unit")} in ${plural(rows.length, "lab")}.`,
+    summary: rows.length === 1 ? `${label}: ${plural(first.units, "unit")} in ${labName(first.lab)}, ${first.department}, ${first.code}${first.location ? ` (${first.location})` : ""}.` : `${label}: ${plural(sum(rows, (r) => r.units), "unit")} in ${plural(rows.length, "lab")}.${collegesText(list)}`,
     tables: [table([C("lab", "Lab", { link: true }), C("department", "Department"), C("code", "College"), C("location", "Location"), C("names", "Name as entered"), N("units", "Units")], rows, { total: true })],
     notes: [...at.notes, ...pendingNote(scope, list)] };
 }

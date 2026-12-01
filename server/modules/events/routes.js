@@ -43,8 +43,8 @@ async function loadEvent(req, id) {
   return ev || null;
 }
 // Who may change an event's content: its coordinator, or the HOD/Principal/admin above it.
-const canManage = (me, ev) => (me.role === "event_coordinator" && me.event_id === ev.id) || ["hod", "principal", "admin"].includes(me.role);
-const canPublish = (me) => ["hod", "principal", "admin"].includes(me.role);
+const canManage = (me, ev) => !me.chairman && ((me.role === "event_coordinator" && me.event_id === ev.id) || ["hod", "principal", "admin"].includes(me.role));
+const canPublish = (me) => !me.chairman && ["hod", "principal", "admin"].includes(me.role);
 const needEvent = (fn) => async (req, res) => {
   const ev = await loadEvent(req, req.params.id);
   if (!ev) return res.status(404).json({ error: "Event not found." });

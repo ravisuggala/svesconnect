@@ -10,6 +10,7 @@ const summary = require("./summary");
 const { previewOf } = require("../../core/preview");
 const proof = require("./proof");
 const { unitPrice } = require("../../core/money");
+const { PUBLIC_SECTIONS, publicKey } = require("../../core/equipment");
 const nameKey = summary.nameKey;
 const { buildSpec, templateList, categoryList, isCurrent, findTemplate, missingRequired, allowedKeys, isVisible, FILE_KINDS, HIGH_VALUE_RUPEES } = require("./formSpec");
 
@@ -18,10 +19,7 @@ const MAX_FILE = 8 * 1024 * 1024;
 const EXT = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
 const kindOk = (k) => FILE_KINDS.some((x) => x.key === k);
 
-// What the public may see: no finance, warranty/AMC, internal files or known issues.
-const PUBLIC_SECTIONS = ["basic", "technical", "template", "operations", "usage", "contact"];
-const PUBLIC_HIDDEN_KEYS = new Set(["equipment_cost", "known_issues", "warranty_years", "total_cost"]);
-const publicKey = (k) => !PUBLIC_HIDDEN_KEYS.has(k) && !k.endsWith("annual_operating_cost"); // department templates prefix their keys
+// What the public may see (sections and hidden answers) is defined in core/equipment.js: no finance, warranty/AMC, internal files or known issues.
 const PUBLIC_FILE_KINDS = ["photos"]; // uploaded documents are never public; only the equipment photo is
 
 const parse = (row) => ({ ...row, data: row.data ? JSON.parse(row.data) : {} });

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { FlaskConical, Layers, Search, Wrench } from 'lucide-react'
 import { Badge, Button, EmptyState, Loader } from '../../ui'
 import { api } from '../../core/api'
+import AnswerCard from '../../ui/AnswerCard'
 
 const KIND = { equipment: { label: 'Equipment', icon: Wrench }, lab: { label: 'Lab', icon: FlaskConical }, department: { label: 'Department', icon: Layers } }
 
@@ -31,8 +32,9 @@ export default function SearchBox({ publicOnly = false, placeholder = 'Search eq
       {busy && <div style={{ padding: 'var(--s-4)' }}><Loader label="Searching…" /></div>}
       {state && !busy && (
         <div style={{ marginTop: 'var(--s-4)' }}>
-          <p className="muted" style={{ fontSize: 13 }}>Searching: <b>{state.scope.label}</b> · {state.searchMode === 'semantic' ? 'AI semantic search' : 'keyword search'}</p>
-          {!state.results.length && <EmptyState title="No matches">Try different words, or a broader term such as the equipment type.</EmptyState>}
+          <p className="muted" style={{ fontSize: 13 }}>Searching: <b>{state.scope.label}</b>{!state.answer && ` · ${state.searchMode === 'semantic' ? 'AI semantic search' : 'word search'}`}</p>
+          {state.answer && <div className="card"><AnswerCard answer={state.answer} /></div>}
+          {!state.answer && !state.results.length && <EmptyState title="No matches">Nothing recorded matches all those words. Try fewer or different words, or the equipment name.</EmptyState>}
           <div className="grid">
             {state.results.map((r) => {
               const K = KIND[r.kind]

@@ -1,4 +1,5 @@
-const KEY = 'sves_token'
+export const TOKEN_KEY = 'sves_token'
+const KEY = TOKEN_KEY
 export const getToken = () => { try { return localStorage.getItem(KEY) } catch { return null } }
 export const setToken = (t) => { try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY) } catch { /* storage unavailable */ } }
 

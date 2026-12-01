@@ -4,6 +4,7 @@
 const pool = require("../../db/pool");
 const { findTemplate } = require("../labs/formSpec");
 const { unitPrice, PRICE_BANDS, bandOf, needsCostCheck } = require("../../core/money");
+const { conditionOf, costOf } = require("../../core/equipment");
 
 const num = (v) => Number(v) || 0;
 const low = (v) => String(v ?? "").toLowerCase();
@@ -15,16 +16,6 @@ function scopeOf(me, college) {
   if (me.role === "hod") return { dept: me.department || "__none__", collegeId: college.id };
   return { dept: null, collegeId: college.id };
 }
-
-function conditionOf(d, q) {
-  if (d.units_working !== undefined) { const c = d.condition || {}; return { working: num(d.units_working), repair: num(c.repair), notInUse: num(c.unused), unknown: 0 }; }
-  const s = d.current_status;
-  if (s === "Working") return { working: q, repair: 0, notInUse: 0, unknown: 0 };
-  if (s === "Under repair" || s === "Under maintenance") return { working: 0, repair: q, notInUse: 0, unknown: 0 };
-  if (s === "Down") return { working: 0, repair: 0, notInUse: q, unknown: 0 };
-  return { working: 0, repair: 0, notInUse: 0, unknown: q };
-}
-const costOf = (d) => (d.total_cost !== "" && d.total_cost !== undefined && Number.isFinite(Number(d.total_cost)) ? Number(d.total_cost) : d.equipment_cost ? Number(d.equipment_cost) : 0);
 
 async function loadFacts(me, college) {
   const sc = scopeOf(me, college);

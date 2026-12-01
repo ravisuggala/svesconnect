@@ -4,9 +4,9 @@ const crypto = require("crypto");
 const axios = require("axios");
 const pool = require("../../db/pool");
 const { findTemplate } = require("./formSpec");
-const { familyOf, singular } = require("./families");
+const { familyOf, singular } = require("../../core/families");
+const { nameKey } = require("../../core/equipment");
 
-const nameKey = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 255);
 const slug = (k) => k.replace(/ /g, "-");
 const unslug = (s) => nameKey(String(s).replace(/-/g, " "));
 const num = (v) => Number(v) || 0;

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation, useParams } from 'react-router-dom'
-import { api, getToken, setToken } from './api'
+import { api, getToken, setToken, TOKEN_KEY } from './api'
+import { clearChats, clearOldChat } from './privacy'
 import { homePath } from './roles'
 import { Loader } from '../ui'
 
@@ -12,15 +13,26 @@ export function AuthProvider({ children }) {
   const [ready, setReady] = useState(!getToken())
 
   useEffect(() => {
+    clearOldChat()
     if (!getToken()) return
-    api('/auth/me').then((r) => setUser(r.user)).catch(() => setToken(null)).finally(() => setReady(true))
+    api('/auth/me').then((r) => setUser(r.user)).catch(() => { setToken(null); clearChats() }).finally(() => setReady(true))
+  }, [])
+
+  // Signed out (or someone else signed in) in another tab: this tab must not keep showing the earlier person's pages.
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== TOKEN_KEY || e.newValue === e.oldValue) return
+      clearChats(); window.location.reload()
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
   }, [])
 
   const login = useCallback(async (college, email, password) => {
     const r = await api('/auth/login', { method: 'POST', body: { college, email, password } })
-    setToken(r.token); setUser(r.user); return r.user
+    clearChats(); setToken(r.token); setUser(r.user); return r.user
   }, [])
-  const logout = useCallback(() => { setToken(null); setUser(null) }, [])
+  const logout = useCallback(() => { clearChats(); setToken(null); setUser(null) }, [])
   const refresh = useCallback(async () => { const r = await api('/auth/me'); setUser(r.user); return r.user }, [])
 
   return <AuthCtx.Provider value={{ user, ready, login, logout, refresh }}>{children}</AuthCtx.Provider>

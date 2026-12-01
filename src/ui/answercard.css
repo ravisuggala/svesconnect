@@ -1,0 +1,24 @@
+.answer { text-align:left; white-space:normal; min-width:0; }
+.answer h3 { margin:0 0 var(--s-2); font-size:16px; display:flex; align-items:center; gap:6px; }
+.answer h4 { margin:0 0 4px; font-size:14px; }
+.ans-headline { margin:0 0 var(--s-2); display:inline-flex; flex-direction:column; padding:var(--s-2) var(--s-4); background:var(--c-primary-soft); border-radius:var(--r-lg); }
+.ans-headline span { font-size:12px; color:var(--c-primary-hover); } .ans-headline b { font:700 22px var(--f-head); color:var(--c-primary-hover); }
+.ans-summary { margin:0 0 var(--s-2); }
+.ans-block { margin-top:var(--s-3); }
+.ans-item { border-top:1px solid var(--c-border); padding-top:var(--s-3); }
+.ans-wrap { overflow-x:auto; border:1px solid var(--c-border); border-radius:var(--r-lg); }
+.ans-table { width:100%; border-collapse:collapse; font-size:13px; background:var(--c-surface); }
+.ans-table th, .ans-table td { padding:6px 10px; border-bottom:1px solid var(--c-border); text-align:left; vertical-align:top; }
+.ans-table th { background:var(--c-bg); font-weight:600; white-space:nowrap; }
+.ans-table .r { text-align:right; white-space:nowrap; }
+.ans-table tbody tr:last-child td { border-bottom:0; } .ans-table tfoot td { border-top:2px solid var(--c-border); border-bottom:0; }
+.ans-kv { width:100%; border-collapse:collapse; font-size:13px; margin:4px 0; }
+.ans-kv th, .ans-kv td { padding:4px 8px; border-bottom:1px solid var(--c-border); text-align:left; vertical-align:top; overflow-wrap:anywhere; }
+.ans-kv th { width:36%; font-weight:600; color:var(--c-muted); overflow-wrap:break-word; }
+@media (max-width:520px) { .ans-kv th { width:42%; font-size:12.5px; } }
+.answer details summary { cursor:pointer; font-size:13px; font-weight:600; color:var(--c-primary-hover); padding:4px 0; }
+.ans-note { margin:4px 0; font-size:12.5px; color:var(--c-muted); }
+.ans-notes { list-style:none; margin:var(--s-3) 0 0; padding:0; font-size:12.5px; color:var(--c-muted); }
+.ans-notes li { display:flex; gap:6px; align-items:flex-start; margin-top:4px; } .ans-notes svg { flex:none; margin-top:2px; }
+.ans-links { display:flex; flex-wrap:wrap; gap:var(--s-4); margin:var(--s-3) 0 0; }
+.ans-link { display:inline-flex; align-items:center; gap:4px; font-weight:600; font-size:13.5px; }

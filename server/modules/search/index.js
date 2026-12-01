@@ -117,8 +117,9 @@ function allowed(en, scope) {
 }
 
 // ---------- ranking ----------
-const STOP = new Set("the a an of in on for and or to is are was were be do does did have has with from by me my us we our i it its this that these those what which who whom where when how show list give tell find get any all some please about there their at as".split(" "));
-const tokens = (q) => String(q).toLowerCase().replace(/[^a-z0-9+#.\- ]+/g, " ").split(/\s+/).filter((t) => t.length > 1 && !STOP.has(t));
+const STOP = new Set("the a an of in on for and or to is are was were be do does did have has with from by me my us we our i it its this that these those what which who whom where when how show list give tell find get any all some please about there their at as spec specs specification specifications detail details equipment equipments total cost price".split(" "));
+const singularWord = (t) => (t.length > 4 && /(ches|shes|sses|xes)$/.test(t) ? t.slice(0, -2) : t.length > 3 && t.endsWith("s") && !/(ss|us|is)$/.test(t) ? t.slice(0, -1) : t);
+const tokens = (q) => String(q).toLowerCase().replace(/[^a-z0-9+#.\- ]+/g, " ").split(/\s+/).filter((t) => t.length > 1 && !STOP.has(t)).map(singularWord);
 function keywordScore(en, toks) {
   let score = 0, hit = 0;
   for (const t of toks) {
@@ -130,7 +131,7 @@ function keywordScore(en, toks) {
     if (s) hit++;
     score += s;
   }
-  return toks.length && hit === toks.length ? score * 1.5 : score; // reward matching every word
+  return { score, all: !!toks.length && hit === toks.length };
 }
 function cosine(a, b) { let d = 0; for (let i = 0; i < a.length; i++) d += a[i] * b[i]; return d; } // vectors are normalised
 
@@ -149,10 +150,10 @@ async function search(query, scope, limit = 10) {
     } catch { qv = null; }
   }
   const scored = pool_.map((en) => {
-    const kw = keywordScore(en, toks);
+    const { score: kw, all } = keywordScore(en, toks);
     const sem = qv && en.vector ? cosine(qv, en.vector) : null;
-    return { en, kw, sem, score: sem !== null ? sem + 0.03 * Math.min(kw, 12) : kw };
-  }).filter((r) => (r.sem !== null ? r.sem >= 0.34 || r.kw > 0 : r.kw > 0));
+    return { en, all, sem, score: sem !== null ? sem + 0.03 * Math.min(kw, 12) : kw };
+  }).filter((r) => (r.sem !== null ? r.sem >= 0.34 || r.all : r.all)); // never list something that matches only one of the words
   scored.sort((a, b) => b.score - a.score);
   return { mode: qv ? "semantic" : "keyword", results: scored.slice(0, limit).map((r) => r.en) };
 }
